@@ -1,0 +1,392 @@
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import 'bulma/css/bulma.min.css';
+import '@fontsource/chakra-petch/400.css';
+import '@fontsource/chakra-petch/700.css';
+import { resetInfo, resetScore } from '../shared/state.js';
+import './style.css';
+
+const teamAssets = import.meta.glob('../asset/team/*.{png,jpg,jpeg,webp,gif}', { eager: true, query: '?url', import: 'default' });
+const tournamentAssets = import.meta.glob('../asset/tournament/*.{png,jpg,jpeg,webp,gif}', { eager: true, query: '?url', import: 'default' });
+const isOutput = window.location.pathname.replace(/\/$/, '') === '/output';
+const panelToken = isOutput ? null : new URLSearchParams(location.search).get('token');
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+async function request(path, options) {
+  const headers = new Headers(options?.headers);
+  if (!isOutput && options?.method && options.method !== 'GET') headers.set('X-Panel-Token', panelToken ?? '');
+  const response = await fetch(path, { ...options, headers });
+  if (!response.ok) {
+    const error = new Error(`通信エラー (${response.status})`);
+    error.status = response.status;
+    throw error;
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+function useRoom() {
+  const [room, setRoom] = useState(null);
+  const [state, setState] = useState(null);
+  const [status, setStatus] = useState('接続中…');
+  const [missingRoom, setMissingRoom] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const stateRef = useRef(null);
+  const revision = useRef(0);
+  const saved = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    async function connect() {
+      let lookingUpRoom = false;
+      try {
+        let id, key;
+        if (isOutput) {
+          id = new URLSearchParams(location.search).get('room');
+          if (!id) throw new Error('表示用URLにルームIDがありません');
+        } else {
+          const hash = location.hash.slice(1);
+          const stored = hash || localStorage.getItem('molkky-room');
+          if (stored) {
+            [id, key] = stored.split('.');
+            if (!/^[a-f0-9]{32}$/.test(id) || !/^[a-f0-9]{64}$/.test(key ?? '')) {
+              throw new Error('操作用URLが正しくありません');
+            }
+          } else {
+            ({ id, key } = await request('/api/rooms', { method: 'POST' }));
+          }
+        }
+        lookingUpRoom = true;
+        const data = await request(`/api/rooms/${id}`);
+        if (!active) return;
+        if (!isOutput) {
+          localStorage.setItem('molkky-room', `${id}.${key}`);
+          history.replaceState(null, '', `/${location.search}#${id}.${key}`);
+        }
+        stateRef.current = data.state;
+        setState(data.state);
+        setRoom({ id, key });
+        setStatus('同期済み');
+      } catch (error) {
+        if (active) {
+          if (!isOutput && lookingUpRoom && error.status === 404) {
+            setMissingRoom(true);
+            setStatus('ルームが見つかりません。同期サーバーの再起動などで削除された可能性があります。');
+          } else {
+            setStatus(error.message);
+          }
+        }
+      }
+    }
+    connect();
+    return () => { active = false; };
+  }, [attempt]);
+
+  useEffect(() => {
+    if (!room) return;
+    let active = true;
+    let timer;
+    async function sync() {
+      try {
+        if (!isOutput && saved.current < revision.current) {
+          const saving = revision.current;
+          await request(`/api/rooms/${room.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'X-Edit-Key': room.key },
+            body: JSON.stringify(stateRef.current),
+          });
+          saved.current = saving;
+        } else {
+          const data = await request(`/api/rooms/${room.id}`);
+          if (active && saved.current === revision.current) {
+            stateRef.current = data.state;
+            setState(data.state);
+          }
+        }
+        if (active) setStatus(saved.current < revision.current ? '保存中…' : '同期済み');
+      } catch (error) {
+        if (active) setStatus(`${error.message} — 再接続中`);
+      } finally {
+        if (active) timer = setTimeout(sync, 1200);
+      }
+    }
+    timer = setTimeout(sync, 200);
+    return () => { active = false; clearTimeout(timer); };
+  }, [room]);
+
+  function update(transform) {
+    const next = transform(stateRef.current);
+    stateRef.current = next;
+    revision.current += 1;
+    setState(next);
+    setStatus('保存中…');
+  }
+  function createNewRoom() {
+    try {
+      localStorage.removeItem('molkky-room');
+      history.replaceState(null, '', `/${location.search}`);
+      setMissingRoom(false);
+      setStatus('接続中…');
+      setAttempt(value => value + 1);
+    } catch (error) {
+      setStatus(`新しいルームを準備できません: ${error.message}`);
+    }
+  }
+  return { room, state, status, update, missingRoom, createNewRoom };
+}
+
+function FitName({ name }) {
+  const container = useRef(null);
+  const text = useRef(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (container.current && text.current) {
+        const style = getComputedStyle(container.current);
+        const available = container.current.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        setScale(Math.min(1, available / (text.current.scrollWidth || 1)));
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container.current);
+    document.fonts.ready.then(measure);
+    return () => observer.disconnect();
+  }, [name]);
+  return <div className="team-name" ref={container}><span ref={text} style={{ transform: `scaleX(${scale})` }}>{name || '\u00a0'}</span></div>;
+}
+
+function Scoreboard({ data, boardRef }) {
+  const { score, info } = data;
+  const hasTeamImages = info.showTeamImages !== false && info.teamImages.some(Boolean);
+  const hasTournamentImage = info.showTournamentImage !== false && Boolean(info.tournamentImage);
+  // Match the fixed CSS cell widths and leave 50px margins on a 1920px canvas.
+  const availableScoreWidth = 1820 - info.nameWidth - 26 - 36 - 72
+    - (hasTeamImages ? 60 : 0) - (hasTournamentImage ? 120 : 0);
+  const scoreWidth = info.visibleSets ? Math.min(60, Math.floor(availableScoreWidth / info.visibleSets)) : 60;
+  return (
+    <div className="scoreboard" ref={boardRef} style={{ '--name-width': `${info.nameWidth}px`, '--score-width': `${scoreWidth}px` }}>
+      <div className="board-heading">{info.tournament || '\u00a0'}</div>
+      <div className="board-body">
+        {hasTournamentImage && <div className="tournament-image"><img src={info.tournamentImage} alt="" /></div>}
+        <div className="teams">
+          {score.teams.map((team, index) => (
+            <div className={`team-row team-row-${index + 1}`} key={index}>
+              {hasTeamImages && <div className="team-image">{info.teamImages[index] && <img src={info.teamImages[index]} alt="" />}</div>}
+              <FitName name={info.names[index]} />
+              <div className={`break-cell ${score.breakTeam === index ? 'active' : ''}`}>{score.breakTeam === index ? 'B' : ''}</div>
+              <div className={`fault-cell fault-${team.fault}`}>{Array.from({ length: team.fault }, (_, i) => <span key={i}>×</span>)}</div>
+              <div className="set-cell">{team.sets}</div>
+              <div className="scores">{Array.from({ length: info.visibleSets }, (_, i) => {
+                const value = team.scores[i];
+                return <div className={`score-cell ${value === 50 ? 'winner' : ''} ${value >= 100 ? 'three-digits' : ''} ${scoreWidth < 56 ? 'compact' : ''}`} key={i}>{value ?? ''}</div>;
+              })}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="board-footer"><span>{info.match}</span><span>{info.condition}</span></div>
+    </div>
+  );
+}
+
+function Preview({ data }) {
+  const viewport = useRef(null);
+  const board = useRef(null);
+  const [size, setSize] = useState({ width: 900, height: 160, scale: 1 });
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (!viewport.current || !board.current) return;
+      const width = board.current.offsetWidth;
+      const height = board.current.offsetHeight;
+      setSize({ width, height, scale: Math.min(1, viewport.current.clientWidth / width) });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport.current);
+    observer.observe(board.current);
+    return () => observer.disconnect();
+  }, []);
+  return <div className="preview-viewport" ref={viewport} style={{ height: size.height * size.scale }}>
+    <div style={{ width: size.width, transform: `scale(${size.scale})`, transformOrigin: 'top left' }}><Scoreboard data={data} boardRef={board} /></div>
+  </div>;
+}
+
+function StepButton({ label, disabled, onStep, repeat, children }) {
+  const timer = useRef(null);
+  const latestStep = useRef(onStep);
+  latestStep.current = onStep;
+  const stop = () => {
+    clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => {
+    if (disabled) stop();
+    return stop;
+  }, [disabled]);
+  function start(event) {
+    if (event.button !== 0 || disabled) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    latestStep.current();
+    if (repeat) {
+      const startTime = performance.now();
+      const tick = () => {
+        latestStep.current();
+        const elapsed = performance.now() - startTime;
+        timer.current = setTimeout(tick, Math.max(45, 180 - (elapsed - 400) * 0.07));
+      };
+      timer.current = setTimeout(tick, 400);
+    }
+  }
+  return <button className="button step-button" type="button" aria-label={label} disabled={disabled}
+    onPointerDown={start} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
+    onClick={event => { if (event.detail === 0) latestStep.current(); }}>{children}</button>;
+}
+
+function Stepper({ label, value, min, max, onChange, reset, step = 1, repeat = false }) {
+  return <div className="stepper-row">
+    <span className="field-label-text">{label}</span>
+    <div className="stepper">
+      {reset && <button className="button reset-small" type="button" onClick={reset} aria-label={`${label}を空欄にする`} title="空欄にする">↺</button>}
+      <StepButton label={`${label}を減らす`} onStep={() => onChange(clamp((value ?? 0) - step, min, max))} disabled={value !== null && value <= min} repeat={repeat}>−</StepButton>
+      <input className="input step-value" aria-label={label} type="number" min={min} max={max} value={value ?? ''} onChange={event => {
+        const raw = event.target.value;
+        if (raw !== '') onChange(clamp(Math.trunc(Number(raw)), min, max));
+        else if (reset) onChange(null);
+      }} />
+      <StepButton label={`${label}を増やす`} onStep={() => onChange(clamp(value === null ? 0 : value + step, min, max))} disabled={value !== null && value >= max} repeat={repeat}>＋</StepButton>
+    </div>
+  </div>;
+}
+
+function ImagePicker({ label, value, assets, onChange, onError }) {
+  const fileRef = useRef(null);
+  function upload(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type) || file.size > 180000) {
+      onError('画像は PNG / JPEG / WebP / GIF の180KB以下にしてください。');
+      event.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => { onChange(reader.result); onError(''); };
+    reader.onerror = () => onError('画像を読み込めませんでした。');
+    reader.readAsDataURL(file);
+    event.target.value = '';
+  }
+  return <div className="field image-picker">
+    <label className="label">{label}</label>
+    {value && <div className="image-preview"><img src={value} alt={`${label}のプレビュー`} /></div>}
+    <div className="image-actions">
+      <div className="select is-small"><select aria-label={`${label}を選択`} value={Object.values(assets).includes(value) ? value : ''} onChange={event => onChange(event.target.value)}>
+        <option value="">画像を選択</option>
+        {Object.entries(assets).map(([path, url]) => <option value={url} key={path}>{path.split('/').pop()}</option>)}
+      </select></div>
+      <button className="button is-small" type="button" onClick={() => fileRef.current.click()}>アップロード</button>
+      <button className="button is-small" type="button" onClick={() => onChange('')} disabled={!value}>削除</button>
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={upload} />
+    </div>
+  </div>;
+}
+
+function TextField({ label, value, onChange }) {
+  return <div className="field"><label className="label">{label}<input className="input" type="text" maxLength={label.includes('チーム') ? 100 : 150} value={value} onChange={event => onChange(event.target.value)} /></label></div>;
+}
+
+function ImageVisibility({ label, visible, onChange }) {
+  return <div className="image-visibility">
+    <span className="field-label-text">{label}</span>
+    <button className={`button is-small ${visible ? 'is-visible' : ''}`} type="button" aria-label={`${label}の表示`} aria-pressed={visible} onClick={() => onChange(!visible)}>
+      {visible ? '表示中' : '非表示'}
+    </button>
+  </div>;
+}
+
+function ControlPanel({ data, room, status, update }) {
+  const [error, setError] = useState('');
+  const { score, info } = data;
+  const setScore = patch => update(old => ({ ...old, score: { ...old.score, ...patch } }));
+  const setInfo = patch => update(old => ({ ...old, info: { ...old.info, ...patch } }));
+  const setTeam = (index, patch) => update(old => ({
+    ...old,
+    score: { ...old.score, teams: old.score.teams.map((team, i) => i === index ? { ...team, ...patch } : team) },
+  }));
+  const setTeamValue = (key, index, value) => update(old => ({
+    ...old,
+    info: { ...old.info, [key]: old.info[key].map((item, i) => i === index ? value : item) },
+  }));
+  const outputUrl = `${location.origin}/output?room=${room.id}`;
+  const controlUrl = `${location.origin}/${location.search}#${room.id}.${room.key}`;
+  return <div className="app-shell">
+    <header className="topbar"><div className="brand"><span className="brand-mark">M</span><div><strong>MÖLKKY <em>SCORE</em></strong><small>STREAM OVERLAY CONTROL</small></div></div><span className="live-badge"><i /> LIVE CONTROL</span></header>
+    <div className="sticky-preview">
+      <div className="preview-heading"><div><span className="eyebrow">LIVE PREVIEW</span><span className="preview-title">スコアボード</span></div><span className="sync-status"><i /> {status}</span></div>
+      <div className="preview-background"><Preview data={data} /></div>
+      <div className="preview-caption"><span>プレビューにはスコアボードのみ表示</span><span>1920 × 1080</span></div>
+    </div>
+    <main className="panel-content">
+      <section className="control-card">
+        <div className="card-title"><div><span className="section-number">01</span><h2>得点操作</h2></div><button className="reset-link" type="button" onClick={() => update(old => ({ ...old, score: resetScore() }))}>↺ リセット</button></div>
+        <Stepper label="現在のセット" value={score.currentSet} min={1} max={20} onChange={currentSet => setScore({ currentSet })} />
+        <div className="break-select"><span className="field-label-text">ブレーク権 <small>先攻</small></span><div className="segmented">{[0, 1].map(i => <button key={i} type="button" className={score.breakTeam === i ? 'selected' : ''} onClick={() => setScore({ breakTeam: i })}>チーム {i + 1}</button>)}</div></div>
+        {score.teams.map((team, index) => <div className="team-control" key={index}>
+          <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM {String(index + 1).padStart(2, '0')} <span>{info.names[index]}</span></div>
+          <Stepper label="セット数" value={team.sets} min={0} max={99} repeat onChange={sets => setTeam(index, { sets })} />
+          <Stepper label={`第${score.currentSet}セットの得点`} value={team.scores[score.currentSet - 1] ?? null} min={0} max={999} repeat onChange={value => {
+            const scores = Array.from({ length: Math.max(team.scores.length, score.currentSet) }, (_, i) => team.scores[i] ?? null);
+            scores[score.currentSet - 1] = value;
+            setTeam(index, { scores });
+          }} reset={() => {
+            const scores = Array.from({ length: Math.max(team.scores.length, score.currentSet) }, (_, i) => team.scores[i] ?? null);
+            scores[score.currentSet - 1] = null;
+            setTeam(index, { scores });
+          }} />
+          <Stepper label="フォルト" value={team.fault} min={0} max={2} onChange={fault => setTeam(index, { fault })} />
+        </div>)}
+      </section>
+      <section className="control-card">
+        <div className="card-title"><div><span className="section-number">02</span><h2>対戦情報</h2></div><button className="reset-link" type="button" onClick={() => update(old => ({ ...old, info: resetInfo(old.info) }))}>↺ リセット</button></div>
+        <ImageVisibility label="チーム画像" visible={info.showTeamImages !== false} onChange={showTeamImages => setInfo({ showTeamImages })} />
+        {[0, 1].map(index => <div className="info-team" key={index}>
+          <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM {String(index + 1).padStart(2, '0')}</div>
+          <TextField label={`チーム${index + 1}名前`} value={info.names[index]} onChange={value => setTeamValue('names', index, value)} />
+          <ImagePicker label={`チーム${index + 1}画像`} value={info.teamImages[index]} assets={teamAssets} onChange={value => setTeamValue('teamImages', index, value)} onError={setError} />
+        </div>)}
+        <TextField label="大会名" value={info.tournament} onChange={tournament => setInfo({ tournament })} />
+        <TextField label="試合名" value={info.match} onChange={match => setInfo({ match })} />
+        <TextField label="勝利条件" value={info.condition} onChange={condition => setInfo({ condition })} />
+        <Stepper label="表示するセット数" value={info.visibleSets} min={0} max={20} onChange={visibleSets => setInfo({ visibleSets })} />
+        <ImageVisibility label="大会画像" visible={info.showTournamentImage !== false} onChange={showTournamentImage => setInfo({ showTournamentImage })} />
+        <ImagePicker label="大会画像" value={info.tournamentImage} assets={tournamentAssets} onChange={tournamentImage => setInfo({ tournamentImage })} onError={setError} />
+        <TextField label="右上テロップ" value={info.ticker} onChange={ticker => setInfo({ ticker })} />
+        <Stepper label="チーム名の幅（px）" value={info.nameWidth} min={120} max={500} step={10} onChange={nameWidth => setInfo({ nameWidth })} />
+        {error && <p className="error-message" role="alert">{error}</p>}
+      </section>
+      <section className="control-card link-card">
+        <div className="card-title"><div><span className="section-number">03</span><h2>配信に表示</h2></div></div>
+        <p>配信ソフトのブラウザソースに設定してください。</p>
+        <label className="label">表示用 URL<input className="input" readOnly value={outputUrl} onFocus={event => event.target.select()} /></label>
+        <a className="button open-output" href={outputUrl} target="_blank" rel="noreferrer">アウトプットを開く ↗</a>
+        <label className="label control-url">操作用 URL <small>※編集権限が含まれます。他人に共有しないでください。</small><input className="input" readOnly value={controlUrl} onFocus={event => event.target.select()} /></label>
+      </section>
+      <footer>MADE FOR MÖLKKY STREAMS <span>●</span> SCORE OVERLAY</footer>
+    </main>
+  </div>;
+}
+
+function App() {
+  const { room, state, status, update, missingRoom, createNewRoom } = useRoom();
+  if (!state || !room) return <div className={isOutput ? 'output-error' : 'loading'} role="status">
+    <p>{status}</p>
+    {missingRoom && <button className="button open-output" type="button" onClick={createNewRoom}>新しいルームを作成</button>}
+  </div>;
+  if (isOutput) return <div className="output-canvas">
+    {status !== '同期済み' && <div className="output-error" role="alert">{status}</div>}
+    {state.info.ticker && <div className="ticker">{state.info.ticker}</div>}
+    <div className="output-board"><Scoreboard data={state} /></div>
+  </div>;
+  return <ControlPanel data={state} room={room} status={status} update={update} />;
+}
+
+createRoot(document.getElementById('root')).render(<App />);

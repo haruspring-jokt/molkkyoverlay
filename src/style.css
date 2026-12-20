@@ -1,0 +1,131 @@
+@font-face {
+  font-family: CorporateLogo;
+  src: url('/fonts/Overlay-Logo-Medium.otf') format('opentype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: CorporateLogo;
+  src: url('/fonts/Overlay-Logo-Bold.otf') format('opentype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  font-family: CorporateLogo, "Yu Gothic", sans-serif;
+  color: #e9edf0;
+  background: transparent;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; background: transparent; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+.app-shell { min-height: 100vh; background: #10161e; color: #e9edf0; }
+.topbar { height: 68px; display: flex; align-items: center; justify-content: space-between; padding: 0 max(20px, calc((100% - 680px) / 2)); border-bottom: 1px solid #29313a; background: #151c25; }
+.brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.brand-mark { display: grid; place-items: center; width: 35px; height: 35px; color: #111820; background: #d3ef75; font: 700 23px "Chakra Petch", sans-serif; transform: skew(-9deg); }
+.brand strong { display: block; color: #f7faf4; font: 700 18px/1 "Chakra Petch", sans-serif; letter-spacing: .03em; }
+.brand em { color: #d3ef75; font-style: normal; }
+.brand small { display: block; margin-top: 4px; color: #8d999e; font: 700 8px "Chakra Petch", sans-serif; letter-spacing: .14em; }
+.live-badge, .eyebrow { color: #c5e87a; font: 700 10px "Chakra Petch", sans-serif; letter-spacing: .12em; }
+.live-badge { border: 1px solid #46583a; border-radius: 30px; padding: 7px 10px; }
+.live-badge i, .sync-status i { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #b6e76b; vertical-align: 1px; }
+.sticky-preview { position: sticky; z-index: 5; top: 0; padding: 15px max(20px, calc((100% - 640px) / 2)) 11px; background: #1a232b; border-bottom: 1px solid #3a4547; box-shadow: 0 7px 24px #0005; }
+.preview-heading, .preview-caption { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.preview-title { margin-left: 9px; color: #eaf0ee; font-size: 13px; font-weight: 700; }
+.sync-status { color: #acb9b6; font-size: 10px; white-space: nowrap; }
+.preview-background { margin-top: 10px; padding: 18px 12px; overflow: hidden; background-color: #3a4648; background-image: linear-gradient(45deg, #465252 25%, transparent 25%), linear-gradient(-45deg, #465252 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #465252 75%), linear-gradient(-45deg, transparent 75%, #465252 75%); background-size: 24px 24px; background-position: 0 0, 0 12px, 12px -12px, -12px 0; border: 1px solid #52605f; }
+.preview-viewport { width: 100%; overflow: hidden; }
+.preview-caption { margin-top: 8px; color: #9caaa8; font: 10px CorporateLogo, sans-serif; }
+.preview-caption span:last-child { font-family: "Chakra Petch", sans-serif; }
+.panel-content { max-width: 680px; margin: auto; padding: 28px 20px 36px; }
+.link-card p { color: #9eacac; font-size: 12px; }
+.control-card { margin-bottom: 16px; padding: 22px; background: #1a232c; border: 1px solid #303c43; border-radius: 5px; }
+.card-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 15px; border-bottom: 1px solid #364149; }
+.card-title > div { display: flex; align-items: center; gap: 10px; }
+.card-title h2 { margin: 0; color: #f0f3f0; font-size: 17px; font-weight: 700; }
+.section-number { color: #c4e77e; font: 700 12px "Chakra Petch", sans-serif; }
+.reset-link { padding: 3px 0; border: 0; background: transparent; color: #abb9b7; font-size: 11px; }
+.reset-link:hover { color: white; }
+.stepper-row, .break-select { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }
+.field-label-text, .label { color: #dce5e2 !important; font-size: 12px !important; font-weight: 700; }
+.field-label-text small { margin-left: 3px; color: #82928f; font-size: 10px; }
+.stepper { display: flex; align-items: center; flex-shrink: 0; gap: 4px; }
+.stepper .button, .image-actions .button { border: 1px solid #4b5a5d; background: #2b383e; color: #e3ebe5; box-shadow: none; }
+.stepper .button:hover, .image-actions .button:hover { color: white; border-color: #c5e87a; }
+.stepper .button:disabled { opacity: .35; }
+.stepper .step-button { width: 36px; height: 34px; padding: 0; font-size: 18px; touch-action: manipulation; user-select: none; }
+.stepper .reset-small { width: 32px; height: 34px; padding: 0; font-size: 17px; }
+.stepper .step-value { width: 58px; height: 34px; padding: 2px; border: 1px solid #4b5a5d; background: #121b22; color: #fff; text-align: center; font: 700 17px "Chakra Petch", sans-serif; appearance: textfield; }
+.step-value::-webkit-inner-spin-button, .step-value::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.segmented { display: flex; padding: 3px; background: #111a20; border: 1px solid #3a484a; border-radius: 4px; }
+.segmented button { padding: 7px 13px; border: 0; border-radius: 3px; background: transparent; color: #98a7a4; font-size: 11px; }
+.segmented button.selected { background: #d0e98b; color: #18251e; font-weight: 700; }
+.team-control { margin-top: 16px; padding: 14px; border: 1px solid #38474b; border-radius: 4px; background: #202c33; }
+.team-control-title { margin-bottom: 5px; color: #b6d8b2; font: 700 11px "Chakra Petch", sans-serif; letter-spacing: .08em; }
+.team-control-title span:last-child:not(.team-dot) { display: inline-block; max-width: 60%; overflow: hidden; margin-left: 8px; color: #a7b5b2; font: 11px CorporateLogo, sans-serif; text-overflow: ellipsis; vertical-align: middle; white-space: nowrap; }
+.team-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #c6e77b; }
+.team-dot-2 { background: #d4dce7; }
+.info-team { margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #364149; }
+.info-team .team-control-title { margin-bottom: 14px; }
+.label { margin-bottom: 6px !important; }
+.label .input { display: block; margin-top: 7px; }
+.control-card .input:not(.step-value), .control-card .select select { height: 38px; border-color: #425157; background: #121b22; color: #eff5f1; box-shadow: none; font-size: 13px; }
+.control-card .input:focus, .control-card .select select:focus { border-color: #bedf7e; }
+.control-card .select select { height: 32px; padding-right: 32px; font-size: 11px; }
+.image-picker { margin: 15px 0 18px; }
+.image-visibility { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; }
+.image-visibility .button { min-width: 76px; border: 1px solid #4b5a5d; background: #2b383e; color: #abb9b7; box-shadow: none; font-size: 11px; }
+.image-visibility .button.is-visible { border-color: #b6d77d; background: #d0e98b; color: #18251e; }
+.image-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.image-actions .button { height: 32px; font-size: 11px; }
+.image-preview { display: flex; justify-content: center; align-items: center; min-height: 60px; max-height: 140px; margin-bottom: 8px; overflow: hidden; background: #111a20; }
+.image-preview img { width: 100%; max-height: 140px; object-fit: contain; }
+.error-message { color: #ff9a9a; font-size: 12px; }
+.link-card p { margin: -4px 0 14px; }
+.open-output { width: 100%; margin-top: 10px; border: 0; background: #c6e77e; color: #18241b; font-size: 12px; font-weight: 700; }
+.open-output:hover { background: #d7f399; color: #18241b; }
+.control-url { display: block; margin-top: 18px; }
+.control-url small { display: block; margin-top: 5px; color: #b5c3be; font-weight: 400; }
+footer { padding: 12px 0; color: #778683; text-align: center; font: 700 10px "Chakra Petch", sans-serif; letter-spacing: .12em; }
+footer span { color: #b5dc6a; margin: 0 7px; }
+.loading { padding: 24px; color: #fff; }
+
+.scoreboard { display: inline-block; width: max-content; color: #fff; font-family: CorporateLogo, "Yu Gothic", sans-serif; line-height: 1; }
+.board-heading, .board-footer { width: calc(var(--name-width) + 62px + var(--logo-width, 0px) + var(--team-image-width, 0px)); height: 38px; background: #222432; }
+.board-heading { display: flex; align-items: center; padding: 0 7px; font-size: 24px; overflow: hidden; white-space: nowrap; }
+.scoreboard:has(.tournament-image) { --logo-width: 120px; }
+.scoreboard:has(.team-image) { --team-image-width: 60px; }
+.board-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 7px; font-size: 24px; white-space: nowrap; overflow: hidden; }
+.board-footer span { overflow: hidden; text-overflow: ellipsis; }
+.board-body { display: flex; }
+.tournament-image { width: 120px; height: 120px; background: #e5eeee; }
+.tournament-image img, .team-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.team-image { flex: 0 0 60px; width: 60px; height: 60px; background: #e5eeee; }
+.team-row { display: flex; height: 60px; background: linear-gradient(#43575a, #1d2c32); }
+.team-row-2 { color: #252735; background: linear-gradient(#f4f4f6, #a3aab4); }
+.team-name { width: var(--name-width); overflow: hidden; padding: 5px 6px; font-size: 42px; font-weight: 700; white-space: nowrap; }
+.team-name span { display: inline-block; transform-origin: left center; }
+.break-cell { display: grid; place-items: center; flex: 0 0 26px; width: 26px; color: #fff; font: 700 31px "Chakra Petch", sans-serif; }
+.break-cell.active { background: #d0b515; }
+.fault-cell { display: flex; flex: 0 0 36px; flex-direction: column; align-items: center; justify-content: center; width: 36px; color: #fff; font-size: 23px; line-height: 25px; }
+.fault-cell.fault-1 { background: #bd5c16; }
+.fault-cell.fault-2 { background: #bd1646; }
+.set-cell { display: grid; place-items: center; flex: 0 0 72px; width: 72px; background: linear-gradient(#49527b, #30395e); color: #fff; font: 700 44px "Chakra Petch", sans-serif; }
+.scores { display: flex; }
+.score-cell { display: grid; place-items: center; width: var(--score-width); border-left: 1px solid #50525b; background: linear-gradient(#252630, #1b1d28); color: #fff; font: 400 39px "Chakra Petch", sans-serif; }
+.score-cell.winner { color: #f0efa4; }
+.score-cell.three-digits { font-size: 30px; }
+.score-cell.three-digits.compact { font-size: 26px; }
+.output-canvas { position: fixed; inset: 0; overflow: hidden; background: transparent; }
+.output-board { position: absolute; left: 50px; bottom: 50px; }
+.ticker { position: absolute; right: 0; top: 20px; max-width: calc(100% - 40px); overflow: hidden; padding: 6px 12px; background: rgba(32, 34, 42, .6); color: white; font: 400 29px CorporateLogo, sans-serif; white-space: nowrap; text-overflow: ellipsis; }
+.output-error { position: fixed; top: 0; left: 0; z-index: 10; padding: 8px 12px; background: #a51f3b; color: white; font-size: 13px; }
+@media (max-width: 420px) {
+  .live-badge { font-size: 9px; }
+  .topbar { padding-right: 15px; padding-left: 15px; }
+  .sticky-preview { padding-right: 15px; padding-left: 15px; }
+  .panel-content { padding-right: 15px; padding-left: 15px; }
+  .control-card { padding: 17px 14px; }
+  .team-control { padding: 10px; }
+}
