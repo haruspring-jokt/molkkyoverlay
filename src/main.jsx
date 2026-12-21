@@ -259,7 +259,7 @@ function Stepper({ label, value, min, max, onChange, reset, step = 1, repeat = f
   </div>;
 }
 
-function ImagePicker({ label, value, assets, onChange, onError }) {
+function ImagePicker({ label, accessibleLabel = label, showLabel = true, value, assets, onChange, onError }) {
   const fileRef = useRef(null);
   function upload(event) {
     const file = event.target.files?.[0];
@@ -276,22 +276,22 @@ function ImagePicker({ label, value, assets, onChange, onError }) {
     event.target.value = '';
   }
   return <div className="field image-picker">
-    <label className="label">{label}</label>
-    {value && <div className="image-preview"><img src={value} alt={`${label}のプレビュー`} /></div>}
+    {showLabel && <span className="label">{label}</span>}
+    {value && <div className="image-preview"><img src={value} alt={`${accessibleLabel}のプレビュー`} /></div>}
     <div className="image-actions">
-      <div className="select is-small"><select aria-label={`${label}を選択`} value={Object.values(assets).includes(value) ? value : ''} onChange={event => onChange(event.target.value)}>
+      <div className="select is-small"><select aria-label={`${accessibleLabel}を選択`} value={Object.values(assets).includes(value) ? value : ''} onChange={event => onChange(event.target.value)}>
         <option value="">画像を選択</option>
         {Object.entries(assets).map(([path, url]) => <option value={url} key={path}>{path.split('/').pop()}</option>)}
       </select></div>
-      <button className="button is-small" type="button" onClick={() => fileRef.current.click()}>アップロード</button>
-      <button className="button is-small" type="button" onClick={() => onChange('')} disabled={!value}>削除</button>
+      <button className="button is-small" type="button" aria-label={`${accessibleLabel}をアップロード`} onClick={() => fileRef.current.click()}>アップロード</button>
+      <button className="button is-small" type="button" aria-label={`${accessibleLabel}を削除`} onClick={() => onChange('')} disabled={!value}>削除</button>
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={upload} />
     </div>
   </div>;
 }
 
-function TextField({ label, value, onChange }) {
-  return <div className="field"><label className="label">{label}<input className="input" type="text" maxLength={label.includes('チーム') ? 100 : 150} value={value} onChange={event => onChange(event.target.value)} /></label></div>;
+function TextField({ label, accessibleLabel = label, maxLength = 150, inline = false, value, onChange }) {
+  return <div className={`field${inline ? ' inline-text-field' : ''}`}><label className="label">{label}<input className="input" aria-label={accessibleLabel} type="text" maxLength={maxLength} value={value} onChange={event => onChange(event.target.value)} /></label></div>;
 }
 
 function ImageVisibility({ label, visible, onChange }) {
@@ -350,15 +350,15 @@ function ControlPanel({ data, room, status, update }) {
         <ImageVisibility label="チーム画像" visible={info.showTeamImages !== false} onChange={showTeamImages => setInfo({ showTeamImages })} />
         {[0, 1].map(index => <div className="info-team" key={index}>
           <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM {String(index + 1).padStart(2, '0')}</div>
-          <TextField label={`チーム${index + 1}名前`} value={info.names[index]} onChange={value => setTeamValue('names', index, value)} />
-          <ImagePicker label={`チーム${index + 1}画像`} value={info.teamImages[index]} assets={teamAssets} onChange={value => setTeamValue('teamImages', index, value)} onError={setError} />
+          <TextField label="名前" accessibleLabel={`チーム${index + 1}名前`} maxLength={100} inline value={info.names[index]} onChange={value => setTeamValue('names', index, value)} />
+          <ImagePicker label="画像" accessibleLabel={`チーム${index + 1}画像`} value={info.teamImages[index]} assets={teamAssets} onChange={value => setTeamValue('teamImages', index, value)} onError={setError} />
         </div>)}
-        <TextField label="大会名" value={info.tournament} onChange={tournament => setInfo({ tournament })} />
-        <TextField label="試合名" value={info.match} onChange={match => setInfo({ match })} />
-        <TextField label="勝利条件" value={info.condition} onChange={condition => setInfo({ condition })} />
-        <Stepper label="表示するセット数" value={info.visibleSets} min={0} max={20} onChange={visibleSets => setInfo({ visibleSets })} />
+        <TextField label="大会名" inline value={info.tournament} onChange={tournament => setInfo({ tournament })} />
+        <TextField label="試合名" inline value={info.match} onChange={match => setInfo({ match })} />
+        <TextField label="勝利条件" inline value={info.condition} onChange={condition => setInfo({ condition })} />
+        <Stepper label="表示セット数" value={info.visibleSets} min={0} max={20} onChange={visibleSets => setInfo({ visibleSets })} />
         <ImageVisibility label="大会画像" visible={info.showTournamentImage !== false} onChange={showTournamentImage => setInfo({ showTournamentImage })} />
-        <ImagePicker label="大会画像" value={info.tournamentImage} assets={tournamentAssets} onChange={tournamentImage => setInfo({ tournamentImage })} onError={setError} />
+        <ImagePicker label="大会画像" showLabel={false} value={info.tournamentImage} assets={tournamentAssets} onChange={tournamentImage => setInfo({ tournamentImage })} onError={setError} />
         <TextField label="右上テロップ" value={info.ticker} onChange={ticker => setInfo({ ticker })} />
         <Stepper label="チーム名の幅（px）" value={info.nameWidth} min={120} max={500} step={10} onChange={nameWidth => setInfo({ nameWidth })} />
         {error && <p className="error-message" role="alert">{error}</p>}

@@ -70,6 +70,8 @@ button { cursor: pointer; }
 .info-team .team-control-title { margin-bottom: 14px; }
 .label { margin-bottom: 6px !important; }
 .label .input { display: block; margin-top: 7px; }
+.inline-text-field .label { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.inline-text-field .label .input { min-width: 0; margin-top: 0; }
 .control-card .input:not(.step-value), .control-card .select select { height: 38px; border-color: #425157; background: #121b22; color: #eff5f1; box-shadow: none; font-size: 13px; }
 .control-card .input:focus, .control-card .select select:focus { border-color: #bedf7e; }
 .control-card .select select { height: 32px; padding-right: 32px; font-size: 11px; }
@@ -81,6 +83,13 @@ button { cursor: pointer; }
 .image-actions .button { height: 32px; font-size: 11px; }
 .image-preview { display: flex; justify-content: center; align-items: center; min-height: 60px; max-height: 140px; margin-bottom: 8px; overflow: hidden; background: #111a20; }
 .image-preview img { width: 100%; max-height: 140px; object-fit: contain; }
+.info-team .image-picker { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; }
+.info-team .image-picker > .label { margin-bottom: 0 !important; }
+.info-team .image-actions { grid-column: 2; grid-row: 1; flex-wrap: nowrap; }
+.info-team .image-actions .select { min-width: 0; flex: 1; }
+.info-team .image-actions .select select { width: 100%; }
+.info-team .image-actions .button { flex-shrink: 0; padding-right: 6px; padding-left: 6px; }
+.info-team .image-preview { grid-column: 1 / -1; grid-row: 2; margin-top: 8px; }
 .error-message { color: #ff9a9a; font-size: 12px; }
 .link-card p { margin: -4px 0 14px; }
 .open-output { width: 100%; margin-top: 10px; border: 0; background: #c6e77e; color: #18241b; font-size: 12px; font-weight: 700; }

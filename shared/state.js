@@ -1,33 +1,26 @@
-export const initialScore = () => ({
-  currentSet: 1,
-  breakTeam: 0,
-  teams: [
-    { sets: 5, fault: 2, scores: [50, 50, 50, 50, 50, 48, 6, 27] },
-    { sets: 2, fault: 2, scores: [19, 0, 22, 38, 4, 50, 50, 27] },
-  ],
-});
-
-export const initialInfo = () => ({
-  names: ['チーム名 A', '長いチーム名の表示'],
-  teamImages: ['', ''],
-  showTeamImages: true,
-  tournamentImage: '',
-  showTournamentImage: true,
-  tournament: '大会名をここに入力する',
-  match: 'ベスト32',
-  condition: '6セット先取',
-  visibleSets: 8,
-  ticker: '',
-  nameWidth: 270,
-});
-
-export const initialState = () => ({ score: initialScore(), info: initialInfo() });
-
 export const resetScore = () => ({
   currentSet: 1,
   breakTeam: 0,
   teams: Array.from({ length: 2 }, () => ({ sets: 0, fault: 0, scores: Array(20).fill(0) })),
 });
+
+export const initialScore = () => resetScore();
+
+export const initialInfo = () => ({
+  names: ['チーム名1', 'チーム名2'],
+  teamImages: ['', ''],
+  showTeamImages: true,
+  tournamentImage: '',
+  showTournamentImage: true,
+  tournament: 'サンプル大会名',
+  match: '決勝戦',
+  condition: '3セット先取',
+  visibleSets: 5,
+  ticker: '',
+  nameWidth: 270,
+});
+
+export const initialState = () => ({ score: initialScore(), info: initialInfo() });
 
 export const resetInfo = info => ({
   ...info,

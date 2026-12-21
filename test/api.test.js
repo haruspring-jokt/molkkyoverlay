@@ -43,6 +43,7 @@ test('rooms synchronize while requiring the edit key', async () => {
     const url = `${root}/api/rooms/${id}`;
     const { state } = await (await fetch(url)).json();
     state.score.teams[0].scores[0] = 123;
+    state.score.teams[0].fault = 1;
     state.info.showTeamImages = false;
     state.info.showTournamentImage = false;
     const options = { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) };
@@ -58,7 +59,7 @@ test('rooms synchronize while requiring the edit key', async () => {
     state.score.teams[0].fault = 3;
     options.body = JSON.stringify(state);
     assert.equal((await fetch(url, options)).status, 400);
-    assert.equal((await (await fetch(url)).json()).state.score.teams[0].fault, 2);
+    assert.equal((await (await fetch(url)).json()).state.score.teams[0].fault, 1);
   } finally {
     server.kill();
     await closed;

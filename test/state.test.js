@@ -2,6 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState, resetInfo, resetScore, validState } from '../shared/state.js';
 
+test('new rooms start with the requested match and score', () => {
+  const { score, info } = initialState();
+  assert.deepEqual(info.names, ['チーム名1', 'チーム名2']);
+  assert.equal(info.tournament, 'サンプル大会名');
+  assert.equal(info.match, '決勝戦');
+  assert.equal(info.condition, '3セット先取');
+  assert.equal(info.visibleSets, 5);
+  for (const team of score.teams) {
+    assert.equal(team.sets, 0);
+    assert.equal(team.fault, 0);
+    assert.deepEqual(team.scores, Array(20).fill(0));
+  }
+  assert.equal(validState({ score, info }), true);
+});
+
 test('default state and empty scores are valid', () => {
   const state = initialState();
   state.score.teams[0].scores = [null, 0, 999];
