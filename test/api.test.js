@@ -43,9 +43,14 @@ test('rooms synchronize while requiring the edit key', async () => {
     const url = `${root}/api/rooms/${id}`;
     const { state } = await (await fetch(url)).json();
     state.score.teams[0].scores[0] = 123;
+    state.score.currentSet = 30;
+    state.score.teams[0].scores[29] = 50;
+    state.info.visibleSets = 30;
     state.score.teams[0].fault = 1;
     state.info.showTeamImages = false;
     state.info.showTournamentImage = false;
+    state.info.teamImages = ['/asset/team/7s.png', '/asset/team/asa.png'];
+    state.info.tournamentImage = '/asset/tournament/9.png';
     const options = { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) };
     assert.equal((await fetch(url, options)).status, 403);
     options.headers['X-Edit-Key'] = key;
@@ -54,8 +59,13 @@ test('rooms synchronize while requiring the edit key', async () => {
     assert.equal((await fetch(url, options)).status, 204);
     const updated = (await (await fetch(url)).json()).state;
     assert.equal(updated.score.teams[0].scores[0], 123);
+    assert.equal(updated.score.currentSet, 30);
+    assert.equal(updated.score.teams[0].scores[29], 50);
+    assert.equal(updated.info.visibleSets, 30);
     assert.equal(updated.info.showTeamImages, false);
     assert.equal(updated.info.showTournamentImage, false);
+    assert.deepEqual(updated.info.teamImages, ['/asset/team/7s.png', '/asset/team/asa.png']);
+    assert.equal(updated.info.tournamentImage, '/asset/tournament/9.png');
     state.score.teams[0].fault = 3;
     options.body = JSON.stringify(state);
     assert.equal((await fetch(url, options)).status, 400);

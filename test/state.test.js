@@ -12,7 +12,7 @@ test('new rooms start with the requested match and score', () => {
   for (const team of score.teams) {
     assert.equal(team.sets, 0);
     assert.equal(team.fault, 0);
-    assert.deepEqual(team.scores, Array(20).fill(0));
+    assert.deepEqual(team.scores, Array(30).fill(0));
   }
   assert.equal(validState({ score, info }), true);
 });
@@ -20,8 +20,25 @@ test('new rooms start with the requested match and score', () => {
 test('default state and empty scores are valid', () => {
   const state = initialState();
   state.score.teams[0].scores = [null, 0, 999];
-  state.info.visibleSets = 20;
+  state.info.visibleSets = 30;
+  state.score.currentSet = 30;
   assert.equal(validState(state), true);
+});
+
+test('set limits accept 30 and reject 31', () => {
+  const state = initialState();
+  state.info.visibleSets = 30;
+  state.score.currentSet = 30;
+  state.score.teams[0].scores[29] = 999;
+  assert.equal(validState(state), true);
+  state.info.visibleSets = 31;
+  assert.equal(validState(state), false);
+  state.info.visibleSets = 30;
+  state.score.currentSet = 31;
+  assert.equal(validState(state), false);
+  state.score.currentSet = 30;
+  state.score.teams[0].scores.push(0);
+  assert.equal(validState(state), false);
 });
 
 test('invalid ranges and images are rejected', () => {
@@ -29,11 +46,22 @@ test('invalid ranges and images are rejected', () => {
   state.score.teams[0].fault = 3;
   assert.equal(validState(state), false);
   state.score.teams[0].fault = 0;
-  state.info.visibleSets = 21;
+  state.info.visibleSets = 31;
   assert.equal(validState(state), false);
   state.info.visibleSets = 0;
   state.info.teamImages[0] = 'javascript:alert(1)';
   assert.equal(validState(state), false);
+});
+
+test('development asset URLs can be saved without allowing arbitrary paths', () => {
+  const state = initialState();
+  state.info.teamImages = ['/asset/team/7s.png', '/asset/team/asa.png'];
+  state.info.tournamentImage = '/asset/tournament/9.png';
+  assert.equal(validState(state), true);
+  for (const url of ['/asset/other/image.png', '/asset/team/image.svg', '/asset/team/image.png?x=1', '/asset/team/nested/image.png']) {
+    state.info.tournamentImage = url;
+    assert.equal(validState(state), false, url);
+  }
 });
 
 test('image visibility accepts booleans and legacy states without flags', () => {
@@ -55,7 +83,7 @@ test('score reset clears all sets and returns the break to team one', () => {
   for (const team of score.teams) {
     assert.equal(team.sets, 0);
     assert.equal(team.fault, 0);
-    assert.deepEqual(team.scores, Array(20).fill(0));
+    assert.deepEqual(team.scores, Array(30).fill(0));
   }
   score.teams[0].scores[0] = 1;
   assert.equal(score.teams[1].scores[0], 0);

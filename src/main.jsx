@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import 'bulma/css/bulma.min.css';
 import '@fontsource/chakra-petch/400.css';
 import '@fontsource/chakra-petch/700.css';
-import { resetInfo, resetScore } from '../shared/state.js';
+import { MAX_SETS, resetInfo, resetScore } from '../shared/state.js';
 import './style.css';
 
 const teamAssets = import.meta.glob('../asset/team/*.{png,jpg,jpeg,webp,gif}', { eager: true, query: '?url', import: 'default' });
@@ -178,7 +178,7 @@ function Scoreboard({ data, boardRef }) {
               <div className="set-cell">{team.sets}</div>
               <div className="scores">{Array.from({ length: info.visibleSets }, (_, i) => {
                 const value = team.scores[i];
-                return <div className={`score-cell ${value === 50 ? 'winner' : ''} ${value >= 100 ? 'three-digits' : ''} ${scoreWidth < 56 ? 'compact' : ''}`} key={i}>{value ?? ''}</div>;
+                return <div className={`score-cell ${value === 50 ? 'winner' : ''} ${value >= 100 ? 'three-digits' : ''} ${scoreWidth < 56 ? 'compact' : ''} ${scoreWidth < 45 ? 'tight' : ''}`} key={i}>{value ?? ''}</div>;
               })}</div>
             </div>
           ))}
@@ -291,7 +291,18 @@ function ImagePicker({ label, accessibleLabel = label, showLabel = true, value, 
 }
 
 function TextField({ label, accessibleLabel = label, maxLength = 150, inline = false, value, onChange }) {
-  return <div className={`field${inline ? ' inline-text-field' : ''}`}><label className="label">{label}<input className="input" aria-label={accessibleLabel} type="text" maxLength={maxLength} value={value} onChange={event => onChange(event.target.value)} /></label></div>;
+  const [draft, setDraft] = useState(value);
+  const editing = useRef(false);
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (!editing.current) setDraft(value);
+  }, [value]);
+  return <div className={`field${inline ? ' inline-text-field' : ''}`}><label className="label">{label}<input className="input" aria-label={accessibleLabel} type="text" maxLength={maxLength} value={draft} onFocus={() => { editing.current = true; dirty.current = false; }} onChange={event => { dirty.current = true; setDraft(event.target.value); }} onBlur={() => {
+    editing.current = false;
+    if (dirty.current && draft !== value) onChange(draft);
+    else setDraft(value);
+    dirty.current = false;
+  }} /></label></div>;
 }
 
 function ImageVisibility({ label, visible, onChange }) {
@@ -305,6 +316,12 @@ function ImageVisibility({ label, visible, onChange }) {
 
 function ControlPanel({ data, room, status, update }) {
   const [error, setError] = useState('');
+  const [pendingScores, setPendingScores] = useState(() => new Map());
+  const scoreTimers = useRef(new Map());
+  useEffect(() => () => {
+    for (const timer of scoreTimers.current.values()) clearTimeout(timer);
+    scoreTimers.current.clear();
+  }, []);
   const { score, info } = data;
   const setScore = patch => update(old => ({ ...old, score: { ...old.score, ...patch } }));
   const setInfo = patch => update(old => ({ ...old, info: { ...old.info, ...patch } }));
@@ -316,32 +333,52 @@ function ControlPanel({ data, room, status, update }) {
     ...old,
     info: { ...old.info, [key]: old.info[key].map((item, i) => i === index ? value : item) },
   }));
+  function setDelayedScore(teamIndex, setIndex, value) {
+    const key = `${teamIndex}:${setIndex}`;
+    clearTimeout(scoreTimers.current.get(key));
+    setPendingScores(old => new Map(old).set(key, value));
+    scoreTimers.current.set(key, setTimeout(() => {
+      scoreTimers.current.delete(key);
+      update(old => ({
+        ...old,
+        score: { ...old.score, teams: old.score.teams.map((team, i) => {
+          if (i !== teamIndex) return team;
+          const scores = Array.from({ length: Math.max(team.scores.length, setIndex + 1) }, (_, n) => team.scores[n] ?? null);
+          scores[setIndex] = value;
+          return { ...team, scores };
+        }) },
+      }));
+      setPendingScores(old => {
+        const next = new Map(old);
+        next.delete(key);
+        return next;
+      });
+    }, 300));
+  }
+  function resetAllScores() {
+    for (const timer of scoreTimers.current.values()) clearTimeout(timer);
+    scoreTimers.current.clear();
+    setPendingScores(new Map());
+    update(old => ({ ...old, score: resetScore() }));
+  }
   const outputUrl = `${location.origin}/output?room=${room.id}`;
   const controlUrl = `${location.origin}/${location.search}#${room.id}.${room.key}`;
   return <div className="app-shell">
     <header className="topbar"><div className="brand"><span className="brand-mark">M</span><div><strong>MÖLKKY <em>SCORE</em></strong><small>STREAM OVERLAY CONTROL</small></div></div><span className="live-badge"><i /> LIVE CONTROL</span></header>
     <div className="sticky-preview">
-      <div className="preview-heading"><div><span className="eyebrow">LIVE PREVIEW</span><span className="preview-title">スコアボード</span></div><span className="sync-status"><i /> {status}</span></div>
+      <div className="preview-heading"><div><span className="eyebrow">LIVE PREVIEW</span><span className="preview-title">スコアボード</span></div><span className="sync-status"><i /> {pendingScores.size && status === '同期済み' ? '得点の反映待ち…' : status}</span></div>
       <div className="preview-background"><Preview data={data} /></div>
       <div className="preview-caption"><span>プレビューにはスコアボードのみ表示</span><span>1920 × 1080</span></div>
     </div>
     <main className="panel-content">
       <section className="control-card">
-        <div className="card-title"><div><span className="section-number">01</span><h2>得点操作</h2></div><button className="reset-link" type="button" onClick={() => update(old => ({ ...old, score: resetScore() }))}>↺ リセット</button></div>
-        <Stepper label="現在のセット" value={score.currentSet} min={1} max={20} onChange={currentSet => setScore({ currentSet })} />
+        <div className="card-title"><div><span className="section-number">01</span><h2>得点操作</h2></div><button className="reset-link" type="button" onClick={resetAllScores}>↺ リセット</button></div>
+        <Stepper label="現在のセット" value={score.currentSet} min={1} max={MAX_SETS} onChange={currentSet => setScore({ currentSet })} />
         <div className="break-select"><span className="field-label-text">ブレーク権 <small>先攻</small></span><div className="segmented">{[0, 1].map(i => <button key={i} type="button" className={score.breakTeam === i ? 'selected' : ''} onClick={() => setScore({ breakTeam: i })}>チーム {i + 1}</button>)}</div></div>
         {score.teams.map((team, index) => <div className="team-control" key={index}>
           <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM {String(index + 1).padStart(2, '0')} <span>{info.names[index]}</span></div>
           <Stepper label="セット数" value={team.sets} min={0} max={99} repeat onChange={sets => setTeam(index, { sets })} />
-          <Stepper label={`第${score.currentSet}セットの得点`} value={team.scores[score.currentSet - 1] ?? null} min={0} max={999} repeat onChange={value => {
-            const scores = Array.from({ length: Math.max(team.scores.length, score.currentSet) }, (_, i) => team.scores[i] ?? null);
-            scores[score.currentSet - 1] = value;
-            setTeam(index, { scores });
-          }} reset={() => {
-            const scores = Array.from({ length: Math.max(team.scores.length, score.currentSet) }, (_, i) => team.scores[i] ?? null);
-            scores[score.currentSet - 1] = null;
-            setTeam(index, { scores });
-          }} />
+          <Stepper label={`第${score.currentSet}セットの得点`} value={pendingScores.has(`${index}:${score.currentSet - 1}`) ? pendingScores.get(`${index}:${score.currentSet - 1}`) : team.scores[score.currentSet - 1] ?? null} min={0} max={999} repeat onChange={value => setDelayedScore(index, score.currentSet - 1, value)} reset={() => setDelayedScore(index, score.currentSet - 1, null)} />
           <Stepper label="フォルト" value={team.fault} min={0} max={2} onChange={fault => setTeam(index, { fault })} />
         </div>)}
       </section>
@@ -356,7 +393,7 @@ function ControlPanel({ data, room, status, update }) {
         <TextField label="大会名" inline value={info.tournament} onChange={tournament => setInfo({ tournament })} />
         <TextField label="試合名" inline value={info.match} onChange={match => setInfo({ match })} />
         <TextField label="勝利条件" inline value={info.condition} onChange={condition => setInfo({ condition })} />
-        <Stepper label="表示セット数" value={info.visibleSets} min={0} max={20} onChange={visibleSets => setInfo({ visibleSets })} />
+        <Stepper label="表示セット数" value={info.visibleSets} min={0} max={MAX_SETS} onChange={visibleSets => setInfo({ visibleSets })} />
         <ImageVisibility label="大会画像" visible={info.showTournamentImage !== false} onChange={showTournamentImage => setInfo({ showTournamentImage })} />
         <ImagePicker label="大会画像" showLabel={false} value={info.tournamentImage} assets={tournamentAssets} onChange={tournamentImage => setInfo({ tournamentImage })} onError={setError} />
         <TextField label="右上テロップ" value={info.ticker} onChange={ticker => setInfo({ ticker })} />
