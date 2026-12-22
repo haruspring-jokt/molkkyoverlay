@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import 'bulma/css/bulma.min.css';
 import '@fontsource/chakra-petch/400.css';
 import '@fontsource/chakra-petch/700.css';
-import { MAX_SETS, resetInfo, resetScore } from '../shared/state.js';
+import { getTickers, MAX_SETS, MAX_TICKER_INTERVAL, normalizeTickerInterval, resetInfo, resetScore, stepTickerInterval } from '../shared/state.js';
 import './style.css';
 
 const teamAssets = import.meta.glob('../asset/team/*.{png,jpg,jpeg,webp,gif}', { eager: true, query: '?url', import: 'default' });
@@ -155,6 +155,24 @@ function FitName({ name }) {
   return <div className="team-name" ref={container}><span ref={text} style={{ transform: `scaleX(${scale})` }}>{name || '\u00a0'}</span></div>;
 }
 
+function AnimatedValue({ value }) {
+  const text = value ?? '';
+  const previous = useRef(text);
+  const [display, setDisplay] = useState({ previous: null, sequence: 0 });
+  useLayoutEffect(() => {
+    if (previous.current === text) return;
+    const old = previous.current;
+    previous.current = text;
+    setDisplay(current => ({ previous: old, sequence: current.sequence + 1 }));
+    const timer = setTimeout(() => setDisplay(current => ({ ...current, previous: null })), 500);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return <span className="animated-value">
+    {display.previous !== null && <span key={`old-${display.sequence}`} className="animated-value-old" aria-hidden="true">{display.previous}</span>}
+    <span key={`new-${display.sequence}`} className={display.previous !== null ? 'animated-value-new' : ''}>{text}</span>
+  </span>;
+}
+
 function Scoreboard({ data, boardRef }) {
   const { score, info } = data;
   const hasTeamImages = info.showTeamImages !== false && info.teamImages.some(Boolean);
@@ -175,10 +193,10 @@ function Scoreboard({ data, boardRef }) {
               <FitName name={info.names[index]} />
               <div className={`break-cell ${score.breakTeam === index ? 'active' : ''}`}>{score.breakTeam === index ? 'B' : ''}</div>
               <div className={`fault-cell fault-${team.fault}`}>{Array.from({ length: team.fault }, (_, i) => <span key={i}>×</span>)}</div>
-              <div className="set-cell">{team.sets}</div>
+              <div className="set-cell"><AnimatedValue value={team.sets} /></div>
               <div className="scores">{Array.from({ length: info.visibleSets }, (_, i) => {
                 const value = team.scores[i];
-                return <div className={`score-cell ${value === 50 ? 'winner' : ''} ${value >= 100 ? 'three-digits' : ''} ${scoreWidth < 56 ? 'compact' : ''} ${scoreWidth < 45 ? 'tight' : ''}`} key={i}>{value ?? ''}</div>;
+                return <div className={`score-cell ${value === 50 ? 'winner' : ''} ${value >= 100 ? 'three-digits' : ''} ${scoreWidth < 56 ? 'compact' : ''} ${scoreWidth < 45 ? 'tight' : ''}`} key={i}><AnimatedValue value={value} /></div>;
               })}</div>
             </div>
           ))}
@@ -259,6 +277,30 @@ function Stepper({ label, value, min, max, onChange, reset, step = 1, repeat = f
   </div>;
 }
 
+function TickerInterval({ value, onChange }) {
+  const [draft, setDraft] = useState(String(value));
+  const editing = useRef(false);
+  useEffect(() => {
+    if (!editing.current) setDraft(String(value));
+  }, [value]);
+  const inputValue = () => draft !== '' && Number.isFinite(Number(draft)) ? Number(draft) : value;
+  function commit(next) {
+    setDraft(String(next));
+    if (next !== value) onChange(next);
+  }
+  return <div className="stepper-row">
+    <span className="field-label-text">表示間隔（秒）</span>
+    <div className="stepper">
+      <StepButton label="表示間隔（秒）を減らす" onStep={() => commit(stepTickerInterval(inputValue(), -1))} disabled={inputValue() <= 1}>−</StepButton>
+      <input className="input step-value" aria-label="表示間隔（秒）" type="number" min={1} max={MAX_TICKER_INTERVAL} value={draft}
+        onFocus={() => { editing.current = true; }} onChange={event => setDraft(event.target.value)}
+        onBlur={() => { editing.current = false; commit(normalizeTickerInterval(inputValue())); }}
+        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+      <StepButton label="表示間隔（秒）を増やす" onStep={() => commit(stepTickerInterval(inputValue(), 1))} disabled={inputValue() >= Math.floor(MAX_TICKER_INTERVAL / 10) * 10}>＋</StepButton>
+    </div>
+  </div>;
+}
+
 function ImagePicker({ label, accessibleLabel = label, showLabel = true, value, assets, onChange, onError }) {
   const fileRef = useRef(null);
   function upload(event) {
@@ -333,6 +375,10 @@ function ControlPanel({ data, room, status, update }) {
     ...old,
     info: { ...old.info, [key]: old.info[key].map((item, i) => i === index ? value : item) },
   }));
+  const setTickers = transform => update(old => {
+    const tickers = transform(getTickers(old.info));
+    return { ...old, info: { ...old.info, tickers, ticker: tickers[0] ?? '' } };
+  });
   function setDelayedScore(teamIndex, setIndex, value) {
     const key = `${teamIndex}:${setIndex}`;
     clearTimeout(scoreTimers.current.get(key));
@@ -368,25 +414,28 @@ function ControlPanel({ data, room, status, update }) {
     <div className="sticky-preview">
       <div className="preview-heading"><div><span className="eyebrow">LIVE PREVIEW</span><span className="preview-title">スコアボード</span></div><span className="sync-status"><i /> {pendingScores.size && status === '同期済み' ? '得点の反映待ち…' : status}</span></div>
       <div className="preview-background"><Preview data={data} /></div>
-      <div className="preview-caption"><span>プレビューにはスコアボードのみ表示</span><span>1920 × 1080</span></div>
     </div>
     <main className="panel-content">
       <section className="control-card">
         <div className="card-title"><div><span className="section-number">01</span><h2>得点操作</h2></div><button className="reset-link" type="button" onClick={resetAllScores}>↺ リセット</button></div>
-        <Stepper label="現在のセット" value={score.currentSet} min={1} max={MAX_SETS} onChange={currentSet => setScore({ currentSet })} />
-        <div className="break-select"><span className="field-label-text">ブレーク権 <small>先攻</small></span><div className="segmented">{[0, 1].map(i => <button key={i} type="button" className={score.breakTeam === i ? 'selected' : ''} onClick={() => setScore({ breakTeam: i })}>チーム {i + 1}</button>)}</div></div>
+        <div className="score-controls">
+          <Stepper label="現在セット" value={score.currentSet} min={1} max={MAX_SETS} onChange={currentSet => setScore({ currentSet })} />
+          <div className="break-select"><span className="field-label-text">ブレーク</span><div className="segmented">{[0, 1].map(i => <button key={i} type="button" aria-label={`チーム${i + 1}を先攻にする`} aria-pressed={score.breakTeam === i} className={score.breakTeam === i ? 'selected' : ''} onClick={() => setScore({ breakTeam: i })}>{i + 1}</button>)}</div></div>
+        </div>
         {score.teams.map((team, index) => <div className="team-control" key={index}>
-          <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM {String(index + 1).padStart(2, '0')} <span>{info.names[index]}</span></div>
-          <Stepper label="セット数" value={team.sets} min={0} max={99} repeat onChange={sets => setTeam(index, { sets })} />
-          <Stepper label={`第${score.currentSet}セットの得点`} value={pendingScores.has(`${index}:${score.currentSet - 1}`) ? pendingScores.get(`${index}:${score.currentSet - 1}`) : team.scores[score.currentSet - 1] ?? null} min={0} max={999} repeat onChange={value => setDelayedScore(index, score.currentSet - 1, value)} reset={() => setDelayedScore(index, score.currentSet - 1, null)} />
-          <Stepper label="フォルト" value={team.fault} min={0} max={2} onChange={fault => setTeam(index, { fault })} />
+          <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM <span>{info.names[index]}</span></div>
+          <div className="team-stats">
+            <Stepper label="セット" value={team.sets} min={0} max={99} repeat onChange={sets => setTeam(index, { sets })} />
+            <Stepper label="フォルト" value={team.fault} min={0} max={2} onChange={fault => setTeam(index, { fault })} />
+            <Stepper label={`得点(${score.currentSet})`} value={pendingScores.has(`${index}:${score.currentSet - 1}`) ? pendingScores.get(`${index}:${score.currentSet - 1}`) : team.scores[score.currentSet - 1] ?? null} min={0} max={999} repeat onChange={value => setDelayedScore(index, score.currentSet - 1, value)} reset={() => setDelayedScore(index, score.currentSet - 1, null)} />
+          </div>
         </div>)}
       </section>
       <section className="control-card">
         <div className="card-title"><div><span className="section-number">02</span><h2>対戦情報</h2></div><button className="reset-link" type="button" onClick={() => update(old => ({ ...old, info: resetInfo(old.info) }))}>↺ リセット</button></div>
         <ImageVisibility label="チーム画像" visible={info.showTeamImages !== false} onChange={showTeamImages => setInfo({ showTeamImages })} />
         {[0, 1].map(index => <div className="info-team" key={index}>
-          <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM {String(index + 1).padStart(2, '0')}</div>
+          <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM</div>
           <TextField label="名前" accessibleLabel={`チーム${index + 1}名前`} maxLength={100} inline value={info.names[index]} onChange={value => setTeamValue('names', index, value)} />
           <ImagePicker label="画像" accessibleLabel={`チーム${index + 1}画像`} value={info.teamImages[index]} assets={teamAssets} onChange={value => setTeamValue('teamImages', index, value)} onError={setError} />
         </div>)}
@@ -396,12 +445,22 @@ function ControlPanel({ data, room, status, update }) {
         <Stepper label="表示セット数" value={info.visibleSets} min={0} max={MAX_SETS} onChange={visibleSets => setInfo({ visibleSets })} />
         <ImageVisibility label="大会画像" visible={info.showTournamentImage !== false} onChange={showTournamentImage => setInfo({ showTournamentImage })} />
         <ImagePicker label="大会画像" showLabel={false} value={info.tournamentImage} assets={tournamentAssets} onChange={tournamentImage => setInfo({ tournamentImage })} onError={setError} />
-        <TextField label="右上テロップ" value={info.ticker} onChange={ticker => setInfo({ ticker })} />
         <Stepper label="チーム名の幅（px）" value={info.nameWidth} min={120} max={500} step={10} onChange={nameWidth => setInfo({ nameWidth })} />
         {error && <p className="error-message" role="alert">{error}</p>}
       </section>
+      <section className="control-card">
+        <div className="card-title"><div><span className="section-number">03</span><h2>右上テロップ</h2></div></div>
+        <div className="ticker-fields">
+          {getTickers(info).map((ticker, index) => <div className="ticker-field" key={index}>
+            <TextField label="" accessibleLabel={`右上テロップ ${index + 1}`} value={ticker} onChange={value => setTickers(items => items.map((item, i) => i === index ? value : item))} />
+            <button className="button ticker-button" type="button" aria-label={`右上テロップ ${index + 1}を削除`} onClick={() => setTickers(items => items.filter((_, i) => i !== index))}>−</button>
+          </div>)}
+          <button className="button ticker-button" type="button" aria-label="右上テロップを追加" onClick={() => setTickers(items => [...items, ''])}>＋</button>
+          <TickerInterval value={info.tickerInterval ?? 60} onChange={tickerInterval => setInfo({ tickerInterval })} />
+        </div>
+      </section>
       <section className="control-card link-card">
-        <div className="card-title"><div><span className="section-number">03</span><h2>配信に表示</h2></div></div>
+        <div className="card-title"><div><span className="section-number">04</span><h2>配信に表示</h2></div></div>
         <p>配信ソフトのブラウザソースに設定してください。</p>
         <label className="label">表示用 URL<input className="input" readOnly value={outputUrl} onFocus={event => event.target.select()} /></label>
         <a className="button open-output" href={outputUrl} target="_blank" rel="noreferrer">アウトプットを開く ↗</a>
@@ -409,6 +468,35 @@ function ControlPanel({ data, room, status, update }) {
       </section>
       <footer>MADE FOR MÖLKKY STREAMS <span>●</span> SCORE OVERLAY</footer>
     </main>
+  </div>;
+}
+
+function Ticker({ info }) {
+  const texts = getTickers(info).filter(text => text.trim());
+  const textKey = JSON.stringify(texts);
+  const interval = info.tickerInterval ?? 60;
+  const [display, setDisplay] = useState({ index: 0, previous: null, sequence: 0 });
+
+  useEffect(() => {
+    const items = JSON.parse(textKey);
+    setDisplay({ index: 0, previous: null, sequence: 0 });
+    if (items.length < 2) return;
+    let cleanup;
+    const timer = setInterval(() => {
+      setDisplay(current => ({
+        index: (current.index + 1) % items.length,
+        previous: items[current.index % items.length],
+        sequence: current.sequence + 1,
+      }));
+      cleanup = setTimeout(() => setDisplay(current => ({ ...current, previous: null })), 500);
+    }, interval * 1000);
+    return () => { clearInterval(timer); clearTimeout(cleanup); };
+  }, [textKey, interval]);
+
+  if (!texts.length) return null;
+  return <div className="ticker">
+    {display.previous !== null && <span key={`old-${display.sequence}`} className="ticker-old">{display.previous}</span>}
+    <span key={`new-${display.sequence}`} className={display.previous !== null ? 'ticker-new' : ''}>{texts[display.index % texts.length]}</span>
   </div>;
 }
 
@@ -420,7 +508,7 @@ function App() {
   </div>;
   if (isOutput) return <div className="output-canvas">
     {status !== '同期済み' && <div className="output-error" role="alert">{status}</div>}
-    {state.info.ticker && <div className="ticker">{state.info.ticker}</div>}
+    <Ticker info={state.info} />
     <div className="output-board"><Scoreboard data={state} /></div>
   </div>;
   return <ControlPanel data={state} room={room} status={status} update={update} />;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialState, resetInfo, resetScore, validState } from '../shared/state.js';
+import { getTickers, initialState, MAX_TICKER_INTERVAL, normalizeTickerInterval, resetInfo, resetScore, stepTickerInterval, validState } from '../shared/state.js';
 
 test('new rooms start with the requested match and score', () => {
   const { score, info } = initialState();
@@ -76,17 +76,57 @@ test('image visibility accepts booleans and legacy states without flags', () => 
   assert.equal(validState(state), false);
 });
 
-test('score reset clears all sets and returns the break to team one', () => {
+test('ticker settings validate and preserve legacy single-ticker rooms', () => {
+  const state = initialState();
+  assert.deepEqual(getTickers(state.info), ['']);
+  assert.equal(state.info.tickerInterval, 60);
+  state.info.tickers = ['一行目', '', '二行目'];
+  state.info.tickerInterval = 10;
+  assert.equal(validState(state), true);
+  state.info.tickers = [];
+  assert.equal(validState(state), true);
+  state.info.tickers = ['x'.repeat(151)];
+  assert.equal(validState(state), false);
+  state.info.tickers = ['OK', 1];
+  assert.equal(validState(state), false);
+  state.info.tickers = ['OK'];
+  for (const interval of [0, -1, 1.5, MAX_TICKER_INTERVAL + 1, '60']) {
+    state.info.tickerInterval = interval;
+    assert.equal(validState(state), false);
+  }
+  delete state.info.tickers;
+  delete state.info.tickerInterval;
+  state.info.ticker = '従来のテロップ';
+  assert.equal(validState(state), true);
+  assert.deepEqual(getTickers(state.info), ['従来のテロップ']);
+});
+
+test('ticker interval uses one second or ten-second steps', () => {
+  assert.equal(stepTickerInterval(1, 1), 10);
+  assert.equal(stepTickerInterval(10, -1), 1);
+  assert.equal(stepTickerInterval(11, 1), 20);
+  assert.equal(stepTickerInterval(11, -1), 10);
+  assert.equal(stepTickerInterval(MAX_TICKER_INTERVAL, 1), 2147480);
+  assert.equal(stepTickerInterval(MAX_TICKER_INTERVAL * 2, -1), 2147480);
+  assert.equal(normalizeTickerInterval(1), 1);
+  assert.equal(normalizeTickerInterval(2), 10);
+  assert.equal(normalizeTickerInterval(11), 10);
+  assert.equal(normalizeTickerInterval(16), 20);
+  assert.equal(normalizeTickerInterval(MAX_TICKER_INTERVAL), 2147480);
+});
+
+test('score reset keeps the first set at zero and clears later sets', () => {
   const score = resetScore();
   assert.equal(score.currentSet, 1);
   assert.equal(score.breakTeam, 0);
   for (const team of score.teams) {
     assert.equal(team.sets, 0);
     assert.equal(team.fault, 0);
-    assert.deepEqual(team.scores, Array(30).fill(0));
+    assert.deepEqual(team.scores, [0, ...Array(29).fill(null)]);
   }
-  score.teams[0].scores[0] = 1;
-  assert.equal(score.teams[1].scores[0], 0);
+  score.teams[0].scores[1] = 1;
+  assert.equal(score.teams[1].scores[1], null);
+  assert.equal(validState({ ...initialState(), score }), true);
 });
 
 test('match reset hides images and clears names while preserving other information', () => {

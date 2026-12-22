@@ -1,12 +1,26 @@
 export const MAX_SETS = 30;
+export const MAX_TICKER_INTERVAL = 2147483;
+export const getTickers = info => info.tickers ?? [info.ticker];
 
-export const resetScore = () => ({
+export const normalizeTickerInterval = value => value <= 1
+  ? 1
+  : Math.min(Math.floor(MAX_TICKER_INTERVAL / 10) * 10, Math.max(10, Math.round(value / 10) * 10));
+
+export const stepTickerInterval = (value, direction) => {
+  const bounded = Math.min(MAX_TICKER_INTERVAL, Math.max(1, value));
+  return direction > 0
+    ? Math.min(Math.floor(MAX_TICKER_INTERVAL / 10) * 10, Math.max(10, (Math.floor(bounded / 10) + 1) * 10))
+    : Math.max(1, bounded <= 10 ? 1 : (Math.ceil(bounded / 10) - 1) * 10);
+};
+
+const createScore = laterScore => ({
   currentSet: 1,
   breakTeam: 0,
-  teams: Array.from({ length: 2 }, () => ({ sets: 0, fault: 0, scores: Array(MAX_SETS).fill(0) })),
+  teams: Array.from({ length: 2 }, () => ({ sets: 0, fault: 0, scores: [0, ...Array(MAX_SETS - 1).fill(laterScore)] })),
 });
 
-export const initialScore = () => resetScore();
+export const resetScore = () => createScore(null);
+export const initialScore = () => createScore(0);
 
 export const initialInfo = () => ({
   names: ['チーム名1', 'チーム名2'],
@@ -19,6 +33,8 @@ export const initialInfo = () => ({
   condition: '3セット先取',
   visibleSets: 5,
   ticker: '',
+  tickers: [''],
+  tickerInterval: 60,
   nameWidth: 270,
 });
 
@@ -48,5 +64,7 @@ export function validState(state) {
     && isImage(info.tournamentImage)
     && ['showTeamImages', 'showTournamentImage'].every(key => info[key] === undefined || typeof info[key] === 'boolean')
     && ['tournament', 'match', 'condition', 'ticker'].every(key => isText(info[key], 150))
+    && (info.tickers === undefined || (Array.isArray(info.tickers) && info.tickers.every(value => isText(value, 150))))
+    && (info.tickerInterval === undefined || isInt(info.tickerInterval, 1, MAX_TICKER_INTERVAL))
     && isInt(info.visibleSets, 0, MAX_SETS) && isInt(info.nameWidth, 120, 500));
 }
