@@ -166,7 +166,7 @@ footer span { color: #b5dc6a; margin: 0 7px; }
 .animated-value-new { animation: ticker-in .5s ease-in-out both; }
 .output-canvas { position: fixed; inset: 0; overflow: hidden; background: transparent; }
 .output-board { position: absolute; left: 50px; bottom: 50px; }
-.ticker { position: absolute; right: 0; top: 20px; display: grid; max-width: calc(100% - 40px); overflow: hidden; padding: 6px 12px; background: rgba(32, 34, 42, .6); color: white; font: 400 29px CorporateLogo, sans-serif; white-space: nowrap; }
+.ticker { position: absolute; right: 100px; top: 120px; display: grid; max-width: calc(100% - 140px); overflow: hidden; padding: 6px 12px; background: rgba(32, 34, 42, .6); color: white; font: 400 34px CorporateLogo, sans-serif; white-space: nowrap; }
 .ticker span { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ticker-old { animation: ticker-out .5s ease both; }
 .ticker-new { animation: ticker-in .5s ease both; }
