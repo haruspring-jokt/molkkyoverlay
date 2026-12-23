@@ -5,11 +5,13 @@ import '@fontsource/chakra-petch/400.css';
 import '@fontsource/chakra-petch/700.css';
 import { getTickers, MAX_SETS, MAX_TICKER_INTERVAL, normalizeTickerInterval, resetInfo, resetScore, resizeTeams, stepTickerInterval } from '../shared/state.js';
 import { edgeColors } from './image-colors.js';
+import { getOutputVisibility } from './output.js';
 import './style.css';
 
 const teamAssets = import.meta.glob('../asset/team/*.{png,jpg,jpeg,webp,gif}', { eager: true, query: '?url', import: 'default' });
 const tournamentAssets = import.meta.glob('../asset/tournament/*.{png,jpg,jpeg,webp,gif}', { eager: true, query: '?url', import: 'default' });
 const isOutput = window.location.pathname.replace(/\/$/, '') === '/output';
+const outputVisibility = isOutput ? getOutputVisibility(location.search) : null;
 const panelToken = isOutput ? null : new URLSearchParams(location.search).get('token');
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const FAULT_WIDTH = 28.8;
@@ -470,6 +472,8 @@ function ControlPanel({ data, room, status, update }) {
     update(old => resizeTeams(old, teamCount));
   }
   const outputUrl = `${location.origin}/output?room=${room.id}`;
+  const scoreOutputUrl = `${outputUrl}&view=score`;
+  const tickerOutputUrl = `${outputUrl}&view=ticker`;
   const controlUrl = `${location.origin}/${location.search}#${room.id}.${room.key}`;
   return <div className="app-shell">
     <header className="topbar"><div className="brand"><span className="brand-mark">M</span><div><strong>MÖLKKY <em>SCORE</em></strong><small>STREAM OVERLAY CONTROL</small></div></div><span className="live-badge"><i /> LIVE CONTROL</span></header>
@@ -527,8 +531,10 @@ function ControlPanel({ data, room, status, update }) {
       <section className="control-card link-card">
         <div className="card-title"><div><span className="section-number">04</span><h2>配信に表示</h2></div></div>
         <p>配信ソフトのブラウザソースに設定してください。</p>
-        <label className="label">表示用 URL<input className="input" readOnly value={outputUrl} onFocus={event => event.target.select()} /></label>
-        <a className="button open-output" href={outputUrl} target="_blank" rel="noreferrer">アウトプットを開く ↗</a>
+        <label className="label">スコア表示用 URL<input className="input" readOnly value={scoreOutputUrl} onFocus={event => event.target.select()} /></label>
+        <a className="button open-output" href={scoreOutputUrl} target="_blank" rel="noreferrer">スコアのアウトプットを開く ↗</a>
+        <label className="label output-url">テロップ表示用 URL<input className="input" readOnly value={tickerOutputUrl} onFocus={event => event.target.select()} /></label>
+        <a className="button open-output" href={tickerOutputUrl} target="_blank" rel="noreferrer">テロップのアウトプットを開く ↗</a>
         <label className="label control-url">操作用 URL <small>※編集権限が含まれます。他人に共有しないでください。</small><input className="input" readOnly value={controlUrl} onFocus={event => event.target.select()} /></label>
       </section>
       <footer>MADE FOR MÖLKKY STREAMS <span>●</span> SCORE OVERLAY</footer>
@@ -567,14 +573,15 @@ function Ticker({ info }) {
 
 function App() {
   const { room, state, status, update, missingRoom, createNewRoom } = useRoom();
+  if (isOutput && !outputVisibility) return <div className="output-error" role="alert">表示用URLの種類が正しくありません。</div>;
   if (!state || !room) return <div className={isOutput ? 'output-error' : 'loading'} role="status">
     <p>{status}</p>
     {missingRoom && <button className="button open-output" type="button" onClick={createNewRoom}>新しいルームを作成</button>}
   </div>;
   if (isOutput) return <div className="output-canvas">
     {status !== '同期済み' && <div className="output-error" role="alert">{status}</div>}
-    <Ticker info={state.info} />
-    <div className="output-board"><Scoreboard data={state} /></div>
+    {outputVisibility.ticker && <Ticker info={state.info} />}
+    {outputVisibility.score && <div className="output-board"><Scoreboard data={state} /></div>}
   </div>;
   return <ControlPanel data={state} room={room} status={status} update={update} />;
 }
