@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import 'bulma/css/bulma.min.css';
 import '@fontsource/chakra-petch/400.css';
 import '@fontsource/chakra-petch/700.css';
-import { getTickers, MAX_SETS, MAX_TICKER_INTERVAL, normalizeTickerInterval, resetInfo, resetScore, stepTickerInterval } from '../shared/state.js';
+import { getTickers, MAX_SETS, MAX_TICKER_INTERVAL, normalizeTickerInterval, resetInfo, resetScore, resizeTeams, stepTickerInterval } from '../shared/state.js';
+import { edgeColors } from './image-colors.js';
 import './style.css';
 
 const teamAssets = import.meta.glob('../asset/team/*.{png,jpg,jpeg,webp,gif}', { eager: true, query: '?url', import: 'default' });
@@ -11,6 +12,7 @@ const tournamentAssets = import.meta.glob('../asset/tournament/*.{png,jpg,jpeg,w
 const isOutput = window.location.pathname.replace(/\/$/, '') === '/output';
 const panelToken = isOutput ? null : new URLSearchParams(location.search).get('token');
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const FAULT_WIDTH = 28.8;
 
 async function request(path, options) {
   const headers = new Headers(options?.headers);
@@ -173,19 +175,47 @@ function AnimatedValue({ value }) {
   </span>;
 }
 
+function TournamentImage({ src, fillEdges }) {
+  const image = useRef(null);
+  const [colors, setColors] = useState(null);
+  function sampleEdges(element) {
+    if (!fillEdges || !element.naturalWidth || !element.naturalHeight) return;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 120;
+      canvas.height = 120;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) throw new Error('Canvas context unavailable');
+      context.drawImage(element, 0, 0, canvas.width, canvas.height);
+      setColors({ src, value: edgeColors(context.getImageData(0, 0, canvas.width, canvas.height)) });
+    } catch (error) {
+      console.error('大会画像の背景色を取得できませんでした。', error);
+      setColors(null);
+    }
+  }
+  useEffect(() => {
+    if (fillEdges && image.current?.complete) sampleEdges(image.current);
+  }, [src, fillEdges]);
+  const edges = fillEdges && colors?.src === src ? colors.value : null;
+  return <div className="tournament-image" style={edges ? { '--tournament-top': edges.top, '--tournament-bottom': edges.bottom } : undefined}>
+    <img ref={image} src={src} alt="" onLoad={event => sampleEdges(event.currentTarget)} onError={() => console.error('大会画像を読み込めませんでした。')} />
+  </div>;
+}
+
 function Scoreboard({ data, boardRef }) {
   const { score, info } = data;
   const hasTeamImages = info.showTeamImages !== false && info.teamImages.some(Boolean);
   const hasTournamentImage = info.showTournamentImage !== false && Boolean(info.tournamentImage);
+  const compactOutput = isOutput && score.teams.length >= 3;
   // Match the fixed CSS cell widths and leave 50px margins on a 1920px canvas.
-  const availableScoreWidth = 1820 - info.nameWidth - 26 - 36 - 72
-    - (hasTeamImages ? 60 : 0) - (hasTournamentImage ? 120 : 0);
+  const availableScoreWidth = 1820 - info.nameWidth - 26 - FAULT_WIDTH - 72
+    - (hasTeamImages ? (compactOutput ? 48 : 60) : 0) - (hasTournamentImage ? 120 : 0);
   const scoreWidth = info.visibleSets ? Math.min(60, Math.floor(availableScoreWidth / info.visibleSets)) : 60;
   return (
-    <div className="scoreboard" ref={boardRef} style={{ '--name-width': `${info.nameWidth}px`, '--score-width': `${scoreWidth}px` }}>
+    <div className="scoreboard" ref={boardRef} style={{ '--name-width': `${info.nameWidth}px`, '--score-width': `${scoreWidth}px`, '--fault-width': `${FAULT_WIDTH}px` }}>
       <div className="board-heading">{info.tournament || '\u00a0'}</div>
       <div className="board-body">
-        {hasTournamentImage && <div className="tournament-image"><img src={info.tournamentImage} alt="" /></div>}
+        {hasTournamentImage && <TournamentImage src={info.tournamentImage} fillEdges={score.teams.length >= 3} />}
         <div className="teams">
           {score.teams.map((team, index) => (
             <div className={`team-row team-row-${index + 1}`} key={index}>
@@ -303,6 +333,9 @@ function TickerInterval({ value, onChange }) {
 
 function ImagePicker({ label, accessibleLabel = label, showLabel = true, value, assets, onChange, onError }) {
   const fileRef = useRef(null);
+  const dialogRef = useRef(null);
+  const images = Object.entries(assets).map(([path, url]) => ({ name: path.split('/').pop(), url }));
+  if (value.startsWith('data:image/')) images.unshift({ name: 'アップロード画像', url: value });
   function upload(event) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -321,14 +354,33 @@ function ImagePicker({ label, accessibleLabel = label, showLabel = true, value, 
     {showLabel && <span className="label">{label}</span>}
     {value && <div className="image-preview"><img src={value} alt={`${accessibleLabel}のプレビュー`} /></div>}
     <div className="image-actions">
-      <div className="select is-small"><select aria-label={`${accessibleLabel}を選択`} value={Object.values(assets).includes(value) ? value : ''} onChange={event => onChange(event.target.value)}>
-        <option value="">画像を選択</option>
-        {Object.entries(assets).map(([path, url]) => <option value={url} key={path}>{path.split('/').pop()}</option>)}
-      </select></div>
+      <button className="button is-small image-select-button" type="button" aria-label={`${accessibleLabel}を選択`} onClick={() => dialogRef.current.showModal()}>画像を選択</button>
       <button className="button is-small" type="button" aria-label={`${accessibleLabel}をアップロード`} onClick={() => fileRef.current.click()}>アップロード</button>
       <button className="button is-small" type="button" aria-label={`${accessibleLabel}を削除`} onClick={() => onChange('')} disabled={!value}>削除</button>
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={upload} />
     </div>
+    <dialog ref={dialogRef} className="image-dialog" aria-label={`${accessibleLabel}を選択`} onClick={event => {
+      if (event.target === event.currentTarget) dialogRef.current.close();
+    }} onKeyDown={event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        dialogRef.current.close();
+      }
+    }}>
+      <div className="image-dialog-heading">
+        <h3>{accessibleLabel}を選択</h3>
+        <button className="button is-small" type="button" aria-label="画像選択を閉じる" onClick={() => dialogRef.current.close()}>×</button>
+      </div>
+      <div className="image-grid">
+        {images.map(({ name, url }) => <button className="image-option" type="button" key={url} aria-label={`${name}を選択`} aria-pressed={value === url} title={name} onClick={() => {
+          dialogRef.current.close();
+          onChange(url);
+        }}>
+          <span className="image-thumbnail"><img src={url} alt="" /></span>
+          <span className="image-filename">{name}</span>
+        </button>)}
+      </div>
+    </dialog>
   </div>;
 }
 
@@ -405,7 +457,17 @@ function ControlPanel({ data, room, status, update }) {
     for (const timer of scoreTimers.current.values()) clearTimeout(timer);
     scoreTimers.current.clear();
     setPendingScores(new Map());
-    update(old => ({ ...old, score: resetScore() }));
+    update(old => ({ ...old, score: resetScore(old.info.teamCount ?? old.info.names.length) }));
+  }
+  function changeTeamCount(teamCount) {
+    for (const [key, timer] of scoreTimers.current) {
+      if (Number(key.slice(0, key.indexOf(':'))) >= teamCount) {
+        clearTimeout(timer);
+        scoreTimers.current.delete(key);
+      }
+    }
+    setPendingScores(current => new Map([...current].filter(([key]) => Number(key.slice(0, key.indexOf(':'))) < teamCount)));
+    update(old => resizeTeams(old, teamCount));
   }
   const outputUrl = `${location.origin}/output?room=${room.id}`;
   const controlUrl = `${location.origin}/${location.search}#${room.id}.${room.key}`;
@@ -420,7 +482,10 @@ function ControlPanel({ data, room, status, update }) {
         <div className="card-title"><div><span className="section-number">01</span><h2>得点操作</h2></div><button className="reset-link" type="button" onClick={resetAllScores}>↺ リセット</button></div>
         <div className="score-controls">
           <Stepper label="現在セット" value={score.currentSet} min={1} max={MAX_SETS} onChange={currentSet => setScore({ currentSet })} />
-          <div className="break-select"><span className="field-label-text">ブレーク</span><div className="segmented">{[0, 1].map(i => <button key={i} type="button" aria-label={`チーム${i + 1}を先攻にする`} aria-pressed={score.breakTeam === i} className={score.breakTeam === i ? 'selected' : ''} onClick={() => setScore({ breakTeam: i })}>{i + 1}</button>)}</div></div>
+          <div className="break-select">
+            <span className="field-label-text">ブレーク</span>
+            <div className="segmented">{score.teams.map((_, i) => <button key={i} type="button" aria-label={`チーム${i + 1}を先攻にする`} aria-pressed={score.breakTeam === i} className={score.breakTeam === i ? 'selected' : ''} onClick={() => setScore({ breakTeam: i })}>{i + 1}</button>)}</div>
+          </div>
         </div>
         {score.teams.map((team, index) => <div className="team-control" key={index}>
           <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM <span>{info.names[index]}</span></div>
@@ -432,9 +497,9 @@ function ControlPanel({ data, room, status, update }) {
         </div>)}
       </section>
       <section className="control-card">
-        <div className="card-title"><div><span className="section-number">02</span><h2>対戦情報</h2></div><button className="reset-link" type="button" onClick={() => update(old => ({ ...old, info: resetInfo(old.info) }))}>↺ リセット</button></div>
+        <div className="card-title"><div><span className="section-number">02</span><h2>対戦情報</h2><div className="select is-small team-count-select"><select aria-label="チーム数" value={info.teamCount ?? info.names.length} onChange={event => changeTeamCount(Number(event.target.value))}>{[2, 3, 4].map(count => <option key={count} value={count}>{count}チーム</option>)}</select></div></div><button className="reset-link" type="button" onClick={() => update(old => ({ ...old, info: resetInfo(old.info) }))}>↺ リセット</button></div>
         <ImageVisibility label="チーム画像" visible={info.showTeamImages !== false} onChange={showTeamImages => setInfo({ showTeamImages })} />
-        {[0, 1].map(index => <div className="info-team" key={index}>
+        {info.names.map((_, index) => <div className="info-team" key={index}>
           <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM</div>
           <TextField label="名前" accessibleLabel={`チーム${index + 1}名前`} maxLength={100} inline value={info.names[index]} onChange={value => setTeamValue('names', index, value)} />
           <ImagePicker label="画像" accessibleLabel={`チーム${index + 1}画像`} value={info.teamImages[index]} assets={teamAssets} onChange={value => setTeamValue('teamImages', index, value)} onError={setError} />

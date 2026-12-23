@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getTickers, initialState, MAX_TICKER_INTERVAL, normalizeTickerInterval, resetInfo, resetScore, stepTickerInterval, validState } from '../shared/state.js';
+import { getTickers, initialState, MAX_TICKER_INTERVAL, normalizeTickerInterval, resetInfo, resetScore, resizeTeams, stepTickerInterval, validState } from '../shared/state.js';
 
 test('new rooms start with the requested match and score', () => {
   const { score, info } = initialState();
+  assert.equal(info.teamCount, 2);
   assert.deepEqual(info.names, ['チーム名1', 'チーム名2']);
   assert.equal(info.tournament, 'サンプル大会名');
   assert.equal(info.match, '決勝戦');
@@ -23,6 +24,24 @@ test('default state and empty scores are valid', () => {
   state.info.visibleSets = 30;
   state.score.currentSet = 30;
   assert.equal(validState(state), true);
+});
+
+test('team count resize adds default teams and preserves existing team data', () => {
+  const state = initialState();
+  state.score.teams[0].scores[0] = 24;
+  state.score.breakTeam = 1;
+  const fourTeams = resizeTeams(state, 4);
+  assert.equal(validState(fourTeams), true);
+  assert.deepEqual(fourTeams.info.names, ['チーム名1', 'チーム名2', 'チーム名3', 'チーム名4']);
+  assert.deepEqual(fourTeams.score.teams[0].scores, state.score.teams[0].scores);
+  assert.deepEqual(fourTeams.score.teams[3].scores, Array(30).fill(0));
+  fourTeams.score.breakTeam = 3;
+  const twoTeams = resizeTeams(fourTeams, 2);
+  assert.equal(twoTeams.score.breakTeam, 0);
+  assert.equal(twoTeams.score.teams.length, 2);
+  assert.equal(validState(twoTeams), true);
+  assert.equal(validState({ ...twoTeams, info: { ...twoTeams.info, teamCount: 5 } }), false);
+  assert.equal(validState({ ...twoTeams, score: { ...twoTeams.score, breakTeam: 2 } }), false);
 });
 
 test('set limits accept 30 and reject 31', () => {
@@ -127,6 +146,7 @@ test('score reset keeps the first set at zero and clears later sets', () => {
   score.teams[0].scores[1] = 1;
   assert.equal(score.teams[1].scores[1], null);
   assert.equal(validState({ ...initialState(), score }), true);
+  assert.equal(resetScore(4).teams.length, 4);
 });
 
 test('match reset hides images and clears names while preserving other information', () => {

@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resizeTeams } from '../shared/state.js';
 
 test('rooms synchronize while requiring the edit key', async () => {
   const token = 'example-test-token';
@@ -71,6 +72,14 @@ test('rooms synchronize while requiring the edit key', async () => {
     assert.equal(updated.info.tournamentImage, '/asset/tournament/9.png');
     assert.deepEqual(updated.info.tickers, ['一行目', '二行目']);
     assert.equal(updated.info.tickerInterval, 10);
+    const fourTeams = resizeTeams(updated, 4);
+    fourTeams.score.breakTeam = 3;
+    options.body = JSON.stringify(fourTeams);
+    assert.equal((await fetch(url, options)).status, 204);
+    const multiTeamUpdated = (await (await fetch(url)).json()).state;
+    assert.equal(multiTeamUpdated.score.teams.length, 4);
+    assert.equal(multiTeamUpdated.score.breakTeam, 3);
+    assert.deepEqual(multiTeamUpdated.info.names, ['チーム名1', 'チーム名2', 'チーム名3', 'チーム名4']);
     state.score.teams[0].fault = 3;
     options.body = JSON.stringify(state);
     assert.equal((await fetch(url, options)).status, 400);

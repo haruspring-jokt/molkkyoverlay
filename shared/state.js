@@ -13,16 +13,19 @@ export const stepTickerInterval = (value, direction) => {
     : Math.max(1, bounded <= 10 ? 1 : (Math.ceil(bounded / 10) - 1) * 10);
 };
 
-const createScore = laterScore => ({
+const createTeamScore = laterScore => ({ sets: 0, fault: 0, scores: [0, ...Array(MAX_SETS - 1).fill(laterScore)] });
+
+const createScore = (laterScore, teamCount = 2) => ({
   currentSet: 1,
   breakTeam: 0,
-  teams: Array.from({ length: 2 }, () => ({ sets: 0, fault: 0, scores: [0, ...Array(MAX_SETS - 1).fill(laterScore)] })),
+  teams: Array.from({ length: teamCount }, () => createTeamScore(laterScore)),
 });
 
-export const resetScore = () => createScore(null);
+export const resetScore = (teamCount = 2) => createScore(null, teamCount);
 export const initialScore = () => createScore(0);
 
 export const initialInfo = () => ({
+  teamCount: 2,
   names: ['チーム名1', 'チーム名2'],
   teamImages: ['', ''],
   showTeamImages: true,
@@ -42,10 +45,21 @@ export const initialState = () => ({ score: initialScore(), info: initialInfo() 
 
 export const resetInfo = info => ({
   ...info,
-  names: ['', ''],
+  names: Array(info.teamCount ?? info.names.length).fill(''),
   showTeamImages: false,
   showTournamentImage: false,
 });
+
+export const resizeTeams = (state, teamCount) => {
+  const names = Array.from({ length: teamCount }, (_, index) => state.info.names[index] ?? `チーム名${index + 1}`);
+  const teamImages = Array.from({ length: teamCount }, (_, index) => state.info.teamImages[index] ?? '');
+  const teams = Array.from({ length: teamCount }, (_, index) => state.score.teams[index] ?? createTeamScore(0));
+  return {
+    ...state,
+    score: { ...state.score, breakTeam: state.score.breakTeam < teamCount ? state.score.breakTeam : 0, teams },
+    info: { ...state.info, teamCount, names, teamImages },
+  };
+};
 
 const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const isText = (value, max) => typeof value === 'string' && value.length <= max;
@@ -53,14 +67,16 @@ const isImage = value => isText(value, 245000) && (!value || /^data:image\/(?:pn
 
 export function validState(state) {
   const { score, info } = state ?? {};
+  const teamCount = info?.teamCount ?? info?.names?.length;
   return Boolean(score && info
-    && isInt(score.currentSet, 1, MAX_SETS) && isInt(score.breakTeam, 0, 1)
-    && Array.isArray(score.teams) && score.teams.length === 2
+    && isInt(teamCount, 2, 4)
+    && isInt(score.currentSet, 1, MAX_SETS) && isInt(score.breakTeam, 0, teamCount - 1)
+    && Array.isArray(score.teams) && score.teams.length === teamCount
     && score.teams.every(team => team && isInt(team.sets, 0, 99) && isInt(team.fault, 0, 2)
       && Array.isArray(team.scores) && team.scores.length <= MAX_SETS
       && team.scores.every(value => value === null || isInt(value, 0, 999)))
-    && Array.isArray(info.names) && info.names.length === 2 && info.names.every(value => isText(value, 100))
-    && Array.isArray(info.teamImages) && info.teamImages.length === 2 && info.teamImages.every(isImage)
+    && Array.isArray(info.names) && info.names.length === teamCount && info.names.every(value => isText(value, 100))
+    && Array.isArray(info.teamImages) && info.teamImages.length === teamCount && info.teamImages.every(isImage)
     && isImage(info.tournamentImage)
     && ['showTeamImages', 'showTournamentImage'].every(key => info[key] === undefined || typeof info[key] === 'boolean')
     && ['tournament', 'match', 'condition', 'ticker'].every(key => isText(info[key], 150))

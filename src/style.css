@@ -42,6 +42,7 @@ button { cursor: pointer; }
 .card-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #364149; }
 .card-title > div { display: flex; align-items: center; gap: 10px; }
 .card-title h2 { margin: 0; color: #f0f3f0; font-size: 17px; font-weight: 700; }
+.team-count-select select { min-width: 82px; }
 .section-number { color: #c4e77e; font: 700 12px "Chakra Petch", sans-serif; }
 .reset-link { padding: 3px 0; border: 0; background: transparent; color: #abb9b7; font-size: 11px; }
 .reset-link:hover { color: white; }
@@ -73,7 +74,7 @@ button { cursor: pointer; }
 .team-control-title { margin-bottom: 5px; color: #b6d8b2; font: 700 11px "Chakra Petch", sans-serif; letter-spacing: .08em; }
 .team-control-title span:last-child:not(.team-dot) { display: inline-block; max-width: 60%; overflow: hidden; margin-left: 8px; color: #a7b5b2; font: 11px CorporateLogo, sans-serif; text-overflow: ellipsis; vertical-align: middle; white-space: nowrap; }
 .team-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #c6e77b; }
-.team-dot-2 { background: #d4dce7; }
+.team-dot-2, .team-dot-4 { background: #d4dce7; }
 .info-team { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #364149; }
 .info-team .team-control-title { margin-bottom: 6px; }
 .control-card .field:not(:last-child) { margin-bottom: 6px; }
@@ -90,14 +91,26 @@ button { cursor: pointer; }
 .image-visibility .button.is-visible { border-color: #b6d77d; background: #d0e98b; color: #18251e; }
 .image-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .image-actions .button { height: 32px; font-size: 11px; }
+.image-select-button { flex: 1; min-width: 0; }
+.image-dialog { width: min(680px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 14px; border: 1px solid #52605f; border-radius: 5px; background: #1a232c; color: #e9edf0; }
+.image-dialog[open] { display: flex; flex-direction: column; }
+.image-dialog::backdrop { background: #000a; }
+.image-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.image-dialog-heading h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.image-dialog-heading .button { border: 1px solid #4b5a5d; background: #2b383e; color: #e3ebe5; }
+.image-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 6px; overflow-y: auto; overscroll-behavior: contain; }
+.image-option { min-width: 0; padding: 0; border: 0; background: transparent; color: #e3ebe5; text-align: center; }
+.image-option:focus-visible { outline: 2px solid #c5e87a; outline-offset: -2px; }
+.image-thumbnail { display: block; width: 100%; aspect-ratio: 1; overflow: hidden; border: 2px solid transparent; background: #111a20; }
+.image-option[aria-pressed="true"] .image-thumbnail { border-color: #c5e87a; }
+.image-thumbnail img { width: 100%; height: 100%; object-fit: contain; }
+.image-filename { display: block; overflow: hidden; margin-top: 4px; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .image-preview { display: flex; justify-content: center; align-items: center; width: 96px; height: 64px; margin-bottom: 8px; overflow: hidden; background: #111a20; }
 .image-preview img { width: 100%; height: 100%; object-fit: contain; }
 .info-team .image-picker { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 10px; }
 .info-team .image-picker > .label { margin-bottom: 0 !important; }
 .info-team .image-actions { grid-column: 1 / -1; grid-row: 2; flex-wrap: nowrap; }
-.info-team .image-actions .select { min-width: 0; flex: 1; }
-.info-team .image-actions .select select { width: 100%; }
-.info-team .image-actions .button { flex-shrink: 0; padding-right: 6px; padding-left: 6px; }
+.info-team .image-actions .button:not(.image-select-button) { flex-shrink: 0; padding-right: 6px; padding-left: 6px; }
 .info-team .image-preview { grid-column: 2; grid-row: 1; width: 48px; height: 32px; margin: 0; }
 .ticker-fields { margin-top: 8px; }
 .ticker-field { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
@@ -115,34 +128,38 @@ footer { padding: 12px 0; color: #778683; text-align: center; font: 700 10px "Ch
 footer span { color: #b5dc6a; margin: 0 7px; }
 .loading { padding: 24px; color: #fff; }
 
-.scoreboard { display: inline-block; width: max-content; color: #fff; font-family: CorporateLogo, "Yu Gothic", sans-serif; line-height: 1; }
-.board-heading, .board-footer { width: calc(var(--name-width) + 62px + var(--logo-width, 0px) + var(--team-image-width, 0px)); height: 38px; background: #222432; }
+.scoreboard { --team-scale: 1; --light-team-text: #252735; --dark-team-background: linear-gradient(#43575a, #1d2c32); --light-team-background: linear-gradient(#f4f4f6, #a3aab4); display: inline-block; width: max-content; color: #fff; font-family: CorporateLogo, "Yu Gothic", sans-serif; line-height: 1; }
+.output-board .scoreboard:has(.team-row-3) { --team-scale: .8; }
+.board-heading, .board-footer { width: calc(var(--name-width) + 26px + var(--fault-width) + var(--logo-width, 0px) + var(--team-image-width, 0px)); height: 38px; background: #222432; }
 .board-heading { display: flex; align-items: center; padding: 0 7px; font-size: 24px; overflow: hidden; white-space: nowrap; }
 .scoreboard:has(.tournament-image) { --logo-width: 120px; }
-.scoreboard:has(.team-image) { --team-image-width: 60px; }
+.scoreboard:has(.team-image) { --team-image-width: calc(60px * var(--team-scale)); }
 .board-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 7px; font-size: 24px; white-space: nowrap; overflow: hidden; }
 .board-footer span { overflow: hidden; text-overflow: ellipsis; }
 .board-body { display: flex; }
 .tournament-image { width: 120px; height: 120px; background: #e5eeee; }
+.scoreboard:has(.team-row-3) .tournament-image { display: flex; align-items: center; height: auto; background: linear-gradient(to bottom, var(--tournament-top, #e5eeee) 50%, var(--tournament-bottom, #e5eeee) 50%); }
 .tournament-image img, .team-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.team-image { flex: 0 0 60px; width: 60px; height: 60px; background: #e5eeee; }
-.team-row { display: flex; height: 60px; background: linear-gradient(#43575a, #1d2c32); }
-.team-row-2 { color: #252735; background: linear-gradient(#f4f4f6, #a3aab4); }
-.team-name { width: var(--name-width); overflow: hidden; padding: 5px 6px; font-size: 42px; font-weight: 700; white-space: nowrap; }
+.scoreboard:has(.team-row-3) .tournament-image img { height: 120px; }
+.team-image { flex: 0 0 calc(60px * var(--team-scale)); width: calc(60px * var(--team-scale)); height: calc(60px * var(--team-scale)); background: #e5eeee; }
+.team-row { display: flex; height: calc(60px * var(--team-scale)); background: var(--dark-team-background); }
+.team-row-2, .team-row-4 { color: var(--light-team-text); background: var(--light-team-background); }
+.team-name { width: var(--name-width); overflow: hidden; padding: 5px 6px; font-size: calc(42px * var(--team-scale)); font-weight: 700; white-space: nowrap; }
 .team-name span { display: inline-block; transform-origin: left center; }
-.break-cell { display: grid; place-items: center; flex: 0 0 26px; width: 26px; color: #fff; font: 700 31px "Chakra Petch", sans-serif; }
-.break-cell.active { background: #d0b515; }
-.fault-cell { display: flex; flex: 0 0 36px; flex-direction: column; align-items: center; justify-content: center; width: 36px; color: #fff; font-size: 23px; line-height: 25px; }
-.fault-cell.fault-1 { background: #bd5c16; }
+.break-cell { display: grid; place-items: center; flex: 0 0 26px; width: 26px; color: var(--light-team-text); font: 700 calc(31px * var(--team-scale)) "Chakra Petch", sans-serif; }
+.break-cell.active { background: var(--light-team-background); }
+.team-row-2 .break-cell.active, .team-row-4 .break-cell.active { color: #fff; background: var(--dark-team-background); }
+.fault-cell { display: flex; flex: 0 0 var(--fault-width); flex-direction: column; align-items: center; justify-content: center; width: var(--fault-width); color: #fff; font-size: calc(23px * var(--team-scale)); line-height: calc(25px * var(--team-scale)); }
+.fault-cell.fault-1 { background: hsl(33, 79.1469%, 41.3725%); }
 .fault-cell.fault-2 { background: #bd1646; }
-.set-cell { display: grid; place-items: center; flex: 0 0 72px; width: 72px; background: linear-gradient(#49527b, #30395e); color: #fff; font: 700 44px "Chakra Petch", sans-serif; }
+.set-cell { display: grid; place-items: center; flex: 0 0 72px; width: 72px; background: linear-gradient(#49527b, #30395e); color: #fff; font: 700 calc(44px * var(--team-scale)) "Chakra Petch", sans-serif; }
 .scores { display: flex; }
-.score-cell { display: grid; place-items: center; width: var(--score-width); border-left: 1px solid #50525b; background: linear-gradient(#252630, #1b1d28); color: #fff; font: 400 39px "Chakra Petch", sans-serif; }
+.score-cell { --score-font-size: 39px; display: grid; place-items: center; width: var(--score-width); border-left: 1px solid #50525b; background: linear-gradient(#252630, #1b1d28); color: #fff; font: 400 calc(var(--score-font-size) * var(--team-scale)) "Chakra Petch", sans-serif; }
 .score-cell.winner { color: #f0efa4; }
-.score-cell.three-digits { font-size: 30px; }
-.score-cell.three-digits.compact { font-size: 26px; }
-.score-cell.tight { font-size: calc(var(--score-width) - 10px); }
-.score-cell.three-digits.tight { font-size: min(26px, calc(var(--score-width) - 17px)); }
+.score-cell.three-digits { --score-font-size: 30px; }
+.score-cell.three-digits.compact { --score-font-size: 26px; }
+.score-cell.tight { --score-font-size: calc(var(--score-width) - 10px); }
+.score-cell.three-digits.tight { --score-font-size: min(26px, calc(var(--score-width) - 17px)); }
 .animated-value { display: grid; grid-template: 1fr / 1fr; width: 100%; height: 100%; overflow: hidden; }
 .animated-value > span { display: grid; grid-area: 1 / 1; place-items: center; }
 .animated-value-old { animation: ticker-out .5s ease-in-out both; }
