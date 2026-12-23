@@ -1,4 +1,5 @@
 export const MAX_SETS = 30;
+export const MAX_FAULTS = 3;
 export const MAX_TICKER_INTERVAL = 2147483;
 export const getTickers = info => info.tickers ?? [info.ticker];
 
@@ -72,7 +73,7 @@ export function validState(state) {
     && isInt(teamCount, 2, 4)
     && isInt(score.currentSet, 1, MAX_SETS) && isInt(score.breakTeam, 0, teamCount - 1)
     && Array.isArray(score.teams) && score.teams.length === teamCount
-    && score.teams.every(team => team && isInt(team.sets, 0, 99) && isInt(team.fault, 0, 2)
+    && score.teams.every(team => team && isInt(team.sets, 0, 99) && isInt(team.fault, 0, MAX_FAULTS)
       && Array.isArray(team.scores) && team.scores.length <= MAX_SETS
       && team.scores.every(value => value === null || isInt(value, 0, 999)))
     && Array.isArray(info.names) && info.names.length === teamCount && info.names.every(value => isText(value, 100))

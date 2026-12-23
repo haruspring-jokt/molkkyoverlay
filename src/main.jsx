@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import 'bulma/css/bulma.min.css';
 import '@fontsource/chakra-petch/400.css';
 import '@fontsource/chakra-petch/700.css';
-import { getTickers, MAX_SETS, MAX_TICKER_INTERVAL, normalizeTickerInterval, resetInfo, resetScore, resizeTeams, stepTickerInterval } from '../shared/state.js';
+import { getTickers, MAX_FAULTS, MAX_SETS, MAX_TICKER_INTERVAL, normalizeTickerInterval, resetInfo, resetScore, resizeTeams, stepTickerInterval } from '../shared/state.js';
 import { edgeColors } from './image-colors.js';
 import { getOutputVisibility } from './output.js';
 import './style.css';
@@ -220,7 +220,7 @@ function Scoreboard({ data, boardRef }) {
         {hasTournamentImage && <TournamentImage src={info.tournamentImage} fillEdges={score.teams.length >= 3} />}
         <div className="teams">
           {score.teams.map((team, index) => (
-            <div className={`team-row team-row-${index + 1}`} key={index}>
+            <div className={`team-row team-row-${index + 1}${team.fault === MAX_FAULTS ? ' disqualified' : ''}`} key={index}>
               {hasTeamImages && <div className="team-image">{info.teamImages[index] && <img src={info.teamImages[index]} alt="" />}</div>}
               <FitName name={info.names[index]} />
               <div className={`break-cell ${score.breakTeam === index ? 'active' : ''}`}>{score.breakTeam === index ? 'B' : ''}</div>
@@ -476,9 +476,9 @@ function ControlPanel({ data, room, status, update }) {
   const tickerOutputUrl = `${outputUrl}&view=ticker`;
   const controlUrl = `${location.origin}/${location.search}#${room.id}.${room.key}`;
   return <div className="app-shell">
-    <header className="topbar"><div className="brand"><span className="brand-mark">M</span><div><strong>MÖLKKY <em>SCORE</em></strong><small>STREAM OVERLAY CONTROL</small></div></div><span className="live-badge"><i /> LIVE CONTROL</span></header>
+    <header className="topbar"><div className="brand"><span className="brand-mark">M</span><div><strong>MÖLKKY <em>SCORE</em></strong><small>STREAM OVERLAY CONTROL</small></div></div><span className="live-badge"><i /> LIVE</span></header>
     <div className="sticky-preview">
-      <div className="preview-heading"><div><span className="eyebrow">LIVE PREVIEW</span><span className="preview-title">スコアボード</span></div><span className="sync-status"><i /> {pendingScores.size && status === '同期済み' ? '得点の反映待ち…' : status}</span></div>
+      <div className="preview-heading"><div><span className="eyebrow">LIVE PREVIEW</span><span className="preview-title"></span></div><span className="sync-status"><i /> {pendingScores.size && status === '同期済み' ? '得点の反映待ち…' : status}</span></div>
       <div className="preview-background"><Preview data={data} /></div>
     </div>
     <main className="panel-content">
@@ -495,7 +495,7 @@ function ControlPanel({ data, room, status, update }) {
           <div className="team-control-title"><span className={`team-dot team-dot-${index + 1}`} /> TEAM <span>{info.names[index]}</span></div>
           <div className="team-stats">
             <Stepper label="セット" value={team.sets} min={0} max={99} repeat onChange={sets => setTeam(index, { sets })} />
-            <Stepper label="フォルト" value={team.fault} min={0} max={2} onChange={fault => setTeam(index, { fault })} />
+            <Stepper label="フォルト" value={team.fault} min={0} max={MAX_FAULTS} onChange={fault => setTeam(index, { fault })} />
             <Stepper label={`得点(${score.currentSet})`} value={pendingScores.has(`${index}:${score.currentSet - 1}`) ? pendingScores.get(`${index}:${score.currentSet - 1}`) : team.scores[score.currentSet - 1] ?? null} min={0} max={999} repeat onChange={value => setDelayedScore(index, score.currentSet - 1, value)} reset={() => setDelayedScore(index, score.currentSet - 1, null)} />
           </div>
         </div>)}

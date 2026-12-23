@@ -82,8 +82,12 @@ test('rooms synchronize while requiring the edit key', async () => {
     assert.deepEqual(multiTeamUpdated.info.names, ['チーム名1', 'チーム名2', 'チーム名3', 'チーム名4']);
     state.score.teams[0].fault = 3;
     options.body = JSON.stringify(state);
+    assert.equal((await fetch(url, options)).status, 204);
+    assert.equal((await (await fetch(url)).json()).state.score.teams[0].fault, 3);
+    state.score.teams[0].fault = 4;
+    options.body = JSON.stringify(state);
     assert.equal((await fetch(url, options)).status, 400);
-    assert.equal((await (await fetch(url)).json()).state.score.teams[0].fault, 1);
+    assert.equal((await (await fetch(url)).json()).state.score.teams[0].fault, 3);
   } finally {
     server.kill();
     await closed;

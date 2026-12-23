@@ -60,11 +60,18 @@ test('set limits accept 30 and reject 31', () => {
   assert.equal(validState(state), false);
 });
 
-test('invalid ranges and images are rejected', () => {
+test('faults accept 3 and reject values outside 0 to 3', () => {
   const state = initialState();
   state.score.teams[0].fault = 3;
-  assert.equal(validState(state), false);
-  state.score.teams[0].fault = 0;
+  assert.equal(validState(state), true);
+  for (const fault of [-1, 4, 1.5]) {
+    state.score.teams[0].fault = fault;
+    assert.equal(validState(state), false);
+  }
+});
+
+test('invalid ranges and images are rejected', () => {
+  const state = initialState();
   state.info.visibleSets = 31;
   assert.equal(validState(state), false);
   state.info.visibleSets = 0;
